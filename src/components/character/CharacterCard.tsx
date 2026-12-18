@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { StatsRadarChart } from '@/components/character/StatsRadarChart';
 import { ROLE_SHORT_LABELS, type Project, type UserProfile } from '@/types';
-import { cn } from '@/lib/utils';
+import { cn, sanitizeSafeUrl } from '@/lib/utils';
 
 interface CharacterCardProps {
   profile: UserProfile;
@@ -186,11 +186,12 @@ export function CharacterCard({
 
         {!compact && (
           <div className="flex flex-wrap gap-2">
-            {Object.entries(profile.portfolioLinks).map(([key, url]) =>
-              url ? (
+            {Object.entries(profile.portfolioLinks).map(([key, url]) => {
+              const safeUrl = sanitizeSafeUrl(url);
+              return safeUrl ? (
                 <a
                   key={key}
-                  href={url}
+                  href={safeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
@@ -199,8 +200,8 @@ export function CharacterCard({
                   {key}
                   <ExternalLink className="h-3 w-3" />
                 </a>
-              ) : null
-            )}
+              ) : null;
+            })}
           </div>
         )}
       </div>

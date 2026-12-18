@@ -235,16 +235,16 @@ export function EventsTab() {
           </p>
         </div>
 
-        {user ? (
+        {isPmOrAdmin ? (
           <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             Dodaj wydarzenie
           </Button>
-        ) : (
+        ) : !user ? (
           <Button variant="outline" size="sm" onClick={signInWithGoogle}>
-            Zaloguj się, aby dodać wydarzenie
+            Zaloguj się, aby potwierdzić udział
           </Button>
-        )}
+        ) : null}
       </div>
 
       {events.length === 0 ? (

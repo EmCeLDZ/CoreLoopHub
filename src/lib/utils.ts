@@ -96,3 +96,24 @@ export function isPollExpired(expiresAt: string, isClosed: boolean): boolean {
   const ts = new Date(expiresAt).getTime();
   return !Number.isNaN(ts) && ts < Date.now();
 }
+
+export function sanitizeSafeUrl(
+  rawUrl?: string,
+  allowPresetSvgData = false
+): string | undefined {
+  if (!rawUrl) return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+  if (allowPresetSvgData && trimmed.startsWith('data:image/svg+xml;utf8,')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}

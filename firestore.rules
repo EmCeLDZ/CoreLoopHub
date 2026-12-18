@@ -27,26 +27,42 @@ service cloud.firestore {
       return hasUserDoc() && (getUserData().appRole == 'admin' || getUserData().appRole == 'pm');
     }
 
+    function isProjectMember(projectId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/projectMembers/$(projectId + '_' + request.auth.uid));
+    }
+
+    function validUserFields(data) {
+      return data.displayName is string
+        && data.displayName.size() > 0
+        && data.displayName.size() <= 80
+        && data.bio is string
+        && data.bio.size() <= 1000;
+    }
+
     // 1. Karty postaci i role aplikacyjne użytkowników
+    // Odczyt wyłącznie dla zalogowanych, aby niezalogowane boty nie zbierały adresów e-mail
     match /users/{userId} {
-      allow read: if true;
+      allow read: if isSignedIn();
 
       // Użytkownik może utworzyć własny profil; nie może sam nadać sobie roli admin/pm
       allow create: if isOwner(userId)
         && request.resource.data.uid == userId
-        && request.resource.data.appRole == 'member';
+        && request.resource.data.appRole == 'member'
+        && validUserFields(request.resource.data);
 
       // Właściciel edytuje swój profil bez eskalacji appRole; admin może zmieniać role wszystkim
       allow update: if isAdmin() || (
         isOwner(userId)
         && request.resource.data.uid == userId
         && request.resource.data.appRole == resource.data.appRole
+        && validUserFields(request.resource.data)
       );
 
       allow delete: if isAdmin();
     }
 
-    // 2. Projekty (tworzenie/edycja/usuwanie wyłącznie przez admina)
+    // 2. Projekty (publiczny odczyt na Landing Page; mutacje wyłącznie przez admina)
     match /projects/{projectId} {
       allow read: if true;
       allow create, update, delete: if isAdmin();
@@ -73,9 +89,10 @@ service cloud.firestore {
 
       allow update: if isAdmin()
         || isPmOrAdmin()
-        // Przejęcie wolnego zadania z puli DO WZIĘCIA
+        // Przejęcie wolnego zadania z puli DO WZIĘCIA (tylko członek tego projektu)
         || (
           isSignedIn()
+          && isProjectMember(resource.data.projectId)
           && resource.data.status == 'todo'
           && request.resource.data.status == 'in_progress'
           && request.resource.data.assigneeId == request.auth.uid
@@ -91,37 +108,49 @@ service cloud.firestore {
         );
     }
 
-    // 5. Ankiety
+    // 5. Ankiety (tworzenie ograniczone do PM/Admin przeciwko spamowi)
     match /polls/{pollId} {
       allow read: if true;
-      allow create: if isSignedIn() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isAdmin() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow create: if isPmOrAdmin()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.question is string
+        && request.resource.data.question.size() > 0
+        && request.resource.data.question.size() <= 300;
+      allow update: if isAdmin() || (isPmOrAdmin() && resource.data.createdBy == request.auth.uid);
       allow delete: if isAdmin();
     }
 
-    // 6. Głosy w ankietach (tylko otwarta ankieta, jeden głos na użytkownika)
+    // 6. Głosy w ankietach (tylko zalogowani, otwarta ankieta, jeden głos na użytkownika)
     match /pollVotes/{voteId} {
-      allow read: if true;
+      allow read: if isSignedIn();
       allow create, update: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
         && voteId == (request.resource.data.pollId + '_' + request.auth.uid)
+        && request.resource.data.selectedOptionIds is list
+        && request.resource.data.selectedOptionIds.size() >= 1
+        && request.resource.data.selectedOptionIds.size() <= 10
         && get(/databases/$(database)/documents/polls/$(request.resource.data.pollId)).data.isClosed == false;
       allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
 
-    // 7. Wydarzenia
+    // 7. Wydarzenia (tworzenie ograniczone do PM/Admin przeciwko spamowi)
     match /events/{eventId} {
       allow read: if true;
-      allow create: if isSignedIn() && request.resource.data.createdBy == request.auth.uid;
-      allow update, delete: if isPmOrAdmin() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow create: if isPmOrAdmin()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 200;
+      allow update, delete: if isPmOrAdmin();
     }
 
-    // 8. RSVP na wydarzenia
+    // 8. RSVP na wydarzenia (tylko zalogowani, własny status)
     match /eventRsvps/{rsvpId} {
-      allow read: if true;
+      allow read: if isSignedIn();
       allow create, update: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
-        && rsvpId == (request.resource.data.eventId + '_' + request.auth.uid);
+        && rsvpId == (request.resource.data.eventId + '_' + request.auth.uid)
+        && request.resource.data.status in ['going', 'maybe', 'not_going'];
       allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
 

@@ -13,7 +13,7 @@ import { Modal } from '@/components/ui/Modal';
 import type { Poll } from '@/types';
 
 export function PollsTab() {
-  const { user, isAdmin, signInWithGoogle } = useAuth();
+  const { user, isAdmin, isPmOrAdmin, signInWithGoogle } = useAuth();
   const { polls, pollVotes, projects, users, addPoll, voteInPoll, toggleClosePoll, removePoll } =
     useData();
 
@@ -87,16 +87,16 @@ export function PollsTab() {
             Wybieramy koncepty, terminy calli i zmiany w cyklach demokratycznie i asynchronicznie.
           </p>
         </div>
-        {user ? (
+        {isPmOrAdmin ? (
           <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             Utwórz ankietę
           </Button>
-        ) : (
+        ) : !user ? (
           <Button variant="outline" size="sm" onClick={signInWithGoogle}>
-            Zaloguj się, aby głosować lub tworzyć ankiety
+            Zaloguj się, aby głosować
           </Button>
-        )}
+        ) : null}
       </div>
 
       {sortedPolls.length === 0 ? (

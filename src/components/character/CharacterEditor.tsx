@@ -17,6 +17,7 @@ import {
 } from '@/types';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
+import { sanitizeSafeUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CharacterCard } from '@/components/character/CharacterCard';
@@ -94,11 +95,20 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
       return;
     }
     setSaving(true);
+    const safeAvatar =
+      sanitizeSafeUrl(form.avatarUrl, true) || PRESET_AVATARS[0].url;
     await saveProfile({
       ...form,
       displayName: form.displayName.trim(),
       discordHandle: form.discordHandle.trim(),
+      avatarUrl: safeAvatar,
       bio: form.bio.trim(),
+      portfolioLinks: {
+        artstation: sanitizeSafeUrl(form.portfolioLinks.artstation) ?? '',
+        github: sanitizeSafeUrl(form.portfolioLinks.github) ?? '',
+        itch: sanitizeSafeUrl(form.portfolioLinks.itch) ?? '',
+        soundcloud: sanitizeSafeUrl(form.portfolioLinks.soundcloud) ?? '',
+      },
       appRole: form.appRole,
       hasCompletedProfile: true,
       updatedAt: new Date().toISOString(),
