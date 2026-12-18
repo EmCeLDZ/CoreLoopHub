@@ -16,6 +16,7 @@ import {
   SEED_USERS,
 } from '@/lib/seedData';
 import * as fs from '@/lib/firestoreService';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import type {
   Announcement,
@@ -83,6 +84,7 @@ interface DataContextValue {
 const DataContext = createContext<DataContextValue | undefined>(undefined);
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
+  const { user, loading: authLoading } = useAuth();
   const { showToast } = useToast();
   const [users, setUsers] = useState<UserProfile[]>(isFirebaseConfigured ? [] : SEED_USERS);
   const [projects, setProjects] = useState<Project[]>(isFirebaseConfigured ? [] : SEED_PROJECTS);
@@ -111,11 +113,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
+    if (authLoading) {
+      return;
+    }
 
     let initializedCount = 0;
     const markLoaded = () => {
       initializedCount += 1;
-      if (initializedCount >= 4) {
+      if (initializedCount >= 3) {
         setLoading(false);
       }
     };
@@ -125,15 +130,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     };
 
-    const unsubs = [
-      onSnapshot(
-        fs.getCollectionRef('users'),
-        (snap) => {
-          setUsers(snap.docs.map((d) => d.data() as UserProfile));
-          markLoaded();
-        },
-        handleSnapError('users')
-      ),
+    const unsubs: (() => void)[] = [
       onSnapshot(
         fs.getCollectionRef('projects'),
         (snap) => {
@@ -166,25 +163,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         handleSnapError('polls')
       ),
       onSnapshot(
-        fs.getCollectionRef('pollVotes'),
-        (snap) => {
-          setPollVotes(snap.docs.map((d) => d.data() as PollVote));
-        },
-        handleSnapError('pollVotes')
-      ),
-      onSnapshot(
         fs.getCollectionRef('events'),
         (snap) => {
           setEvents(snap.docs.map((d) => d.data() as HubEvent));
         },
         handleSnapError('events')
-      ),
-      onSnapshot(
-        fs.getCollectionRef('eventRsvps'),
-        (snap) => {
-          setEventRsvps(snap.docs.map((d) => d.data() as EventRsvp));
-        },
-        handleSnapError('eventRsvps')
       ),
       onSnapshot(
         fs.getCollectionRef('announcements'),
@@ -202,10 +185,40 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ),
     ];
 
+    if (user) {
+      unsubs.push(
+        onSnapshot(
+          fs.getCollectionRef('users'),
+          (snap) => {
+            setUsers(snap.docs.map((d) => d.data() as UserProfile));
+          },
+          handleSnapError('users')
+        ),
+        onSnapshot(
+          fs.getCollectionRef('pollVotes'),
+          (snap) => {
+            setPollVotes(snap.docs.map((d) => d.data() as PollVote));
+          },
+          handleSnapError('pollVotes')
+        ),
+        onSnapshot(
+          fs.getCollectionRef('eventRsvps'),
+          (snap) => {
+            setEventRsvps(snap.docs.map((d) => d.data() as EventRsvp));
+          },
+          handleSnapError('eventRsvps')
+        )
+      );
+    } else {
+      setUsers([]);
+      setPollVotes([]);
+      setEventRsvps([]);
+    }
+
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
-  }, []);
+  }, [user, authLoading]);
 
   const guardDemoWrite = useCallback(() => {
     if (!isFirebaseConfigured) {
