@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import {
@@ -84,8 +84,9 @@ interface DataContextValue {
 const DataContext = createContext<DataContextValue | undefined>(undefined);
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, isAdmin, loading: authLoading } = useAuth();
   const { showToast } = useToast();
+  const autoSeedAttempted = useRef(false);
   const [users, setUsers] = useState<UserProfile[]>(isFirebaseConfigured ? [] : SEED_USERS);
   const [projects, setProjects] = useState<Project[]>(isFirebaseConfigured ? [] : SEED_PROJECTS);
   const [projectMembers, setProjectMembers] = useState<ProjectMember[]>(
@@ -418,26 +419,58 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [wrapWrite]
   );
 
+  useEffect(() => {
+    if (
+      !isFirebaseConfigured ||
+      authLoading ||
+      loading ||
+      !user ||
+      !isAdmin ||
+      projects.length > 0 ||
+      autoSeedAttempted.current
+    ) {
+      return;
+    }
+    autoSeedAttempted.current = true;
+    fs.seedCoreStarterData(user.uid, false)
+      .then((count) => {
+        if (count > 0) {
+          showToast(
+            'Dodano 3 projekty startowe Cyklu #1',
+            'success',
+            'Schron / Brama, Ostatnia Wieża i Strefa 0 są gotowe.'
+          );
+        }
+      })
+      .catch((err) => {
+        console.error('Automatyczne zasilenie projektów nie powiodło się:', err);
+      });
+  }, [authLoading, loading, user, isAdmin, projects.length, showToast]);
+
   const runSeedDatabase = useCallback(
     async (forceOverwrite = false) => {
       if (guardDemoWrite()) return;
       try {
-        const count = await fs.seedFirestoreDatabase(forceOverwrite);
+        const count = await fs.seedCoreStarterData(user?.uid || 'admin', forceOverwrite);
         if (count === 0) {
           showToast(
             'Baza zawiera już dane startowe',
             'info',
-            'Użyj opcji nadpisania, jeśli chcesz zresetować dokumenty demo.'
+            'Użyj opcji nadpisania, jeśli chcesz zresetować dokumenty startowe.'
           );
         } else {
-          showToast(`Zaseedowano ${count} dokumentów w Firestore`, 'success');
+          showToast(`Zapisano ${count} dokumentów startowych w Firestore`, 'success');
         }
       } catch (err) {
         console.error(err);
-        showToast('Nie udało się zaseedować bazy Firestore', 'error');
+        showToast(
+          'Nie udało się zapisać danych w Firestore',
+          'error',
+          err instanceof Error ? err.message : undefined
+        );
       }
     },
-    [guardDemoWrite, showToast]
+    [guardDemoWrite, showToast, user?.uid]
   );
 
   return (

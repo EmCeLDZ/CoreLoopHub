@@ -2,7 +2,9 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
+  getDocs,
+  limit,
+  query,
   setDoc,
   updateDoc,
   writeBatch,
@@ -10,15 +12,11 @@ import {
 import { db } from '@/lib/firebase';
 import {
   SEED_ANNOUNCEMENTS,
-  SEED_EVENT_RSVPS,
   SEED_EVENTS,
-  SEED_POLL_VOTES,
   SEED_POLLS,
-  SEED_PROJECT_MEMBERS,
   SEED_PROJECTS,
   SEED_RETROSPECTIVES,
   SEED_TASKS,
-  SEED_USERS,
 } from '@/lib/seedData';
 import type {
   Announcement,
@@ -251,12 +249,17 @@ export async function upsertRetrospective(retro: Retrospective): Promise<void> {
   );
 }
 
-export async function seedFirestoreDatabase(forceOverwrite = false): Promise<number> {
+export async function seedCoreStarterData(
+  adminUid: string,
+  forceOverwrite = false
+): Promise<number> {
   const firestore = requireDb();
 
   if (!forceOverwrite) {
-    const existing = await getDoc(doc(firestore, 'projects', SEED_PROJECTS[0].id));
-    if (existing.exists()) {
+    const existingSnap = await getDocs(
+      query(collection(firestore, 'projects'), limit(1))
+    );
+    if (!existingSnap.empty) {
       return 0;
     }
   }
@@ -264,40 +267,48 @@ export async function seedFirestoreDatabase(forceOverwrite = false): Promise<num
   const batch = writeBatch(firestore);
   let count = 0;
 
-  for (const user of SEED_USERS) {
-    batch.set(doc(firestore, 'users', user.uid), user, { merge: true });
-    count++;
-  }
   for (const project of SEED_PROJECTS) {
     batch.set(doc(firestore, 'projects', project.id), project, { merge: true });
     count++;
   }
-  for (const member of SEED_PROJECT_MEMBERS) {
-    batch.set(doc(firestore, 'projectMembers', member.id), member, { merge: true });
-    count++;
-  }
   for (const task of SEED_TASKS) {
-    batch.set(doc(firestore, 'tasks', task.id), task, { merge: true });
+    batch.set(
+      doc(firestore, 'tasks', task.id),
+      {
+        ...task,
+        status: 'todo',
+        assigneeId: null,
+        claimedAt: null,
+        lastUpdateAt: null,
+        lastNote: '',
+        createdBy: adminUid,
+      },
+      { merge: true }
+    );
     count++;
   }
   for (const poll of SEED_POLLS) {
-    batch.set(doc(firestore, 'polls', poll.id), poll, { merge: true });
-    count++;
-  }
-  for (const vote of SEED_POLL_VOTES) {
-    batch.set(doc(firestore, 'pollVotes', vote.id), vote, { merge: true });
+    batch.set(
+      doc(firestore, 'polls', poll.id),
+      { ...poll, createdBy: adminUid },
+      { merge: true }
+    );
     count++;
   }
   for (const event of SEED_EVENTS) {
-    batch.set(doc(firestore, 'events', event.id), event, { merge: true });
-    count++;
-  }
-  for (const rsvp of SEED_EVENT_RSVPS) {
-    batch.set(doc(firestore, 'eventRsvps', rsvp.id), rsvp, { merge: true });
+    batch.set(
+      doc(firestore, 'events', event.id),
+      { ...event, createdBy: adminUid },
+      { merge: true }
+    );
     count++;
   }
   for (const ann of SEED_ANNOUNCEMENTS) {
-    batch.set(doc(firestore, 'announcements', ann.id), ann, { merge: true });
+    batch.set(
+      doc(firestore, 'announcements', ann.id),
+      { ...ann, authorId: adminUid },
+      { merge: true }
+    );
     count++;
   }
   for (const retro of SEED_RETROSPECTIVES) {
@@ -307,6 +318,13 @@ export async function seedFirestoreDatabase(forceOverwrite = false): Promise<num
 
   await batch.commit();
   return count;
+}
+
+export async function seedFirestoreDatabase(
+  forceOverwrite = false,
+  adminUid = 'admin'
+): Promise<number> {
+  return seedCoreStarterData(adminUid, forceOverwrite);
 }
 
 export function getCollectionRef(name: string) {
