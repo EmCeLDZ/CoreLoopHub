@@ -1,0 +1,98 @@
+import { clsx, type ClassValue } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+import type { TaskItem } from '@/types';
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export function formatDatePL(isoDate: string | null | undefined): string {
+  if (!isoDate) return '—';
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function formatDateTimePL(isoDate: string | null | undefined): string {
+  if (!isoDate) return '—';
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function formatRelativeHoursPL(isoDate: string | null | undefined): string {
+  if (!isoDate) return 'brak danych';
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return 'brak danych';
+  const diffMs = Date.now() - date.getTime();
+  const hours = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)));
+  if (hours < 1) return 'przed chwilą';
+  if (hours < 24) return `${hours}h temu`;
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return remHours > 0 ? `${days}d ${remHours}h temu` : `${days}d temu`;
+}
+
+export interface TaskBlockerState {
+  hoursSinceUpdate: number;
+  level: 'ok' | 'warning_48h' | 'blocked_72h';
+}
+
+export function getTaskBlockerState(task: TaskItem): TaskBlockerState {
+  if (task.status !== 'in_progress') {
+    return { hoursSinceUpdate: 0, level: 'ok' };
+  }
+  const refDate = task.lastUpdateAt || task.claimedAt;
+  if (!refDate) {
+    return { hoursSinceUpdate: 0, level: 'ok' };
+  }
+  const ts = new Date(refDate).getTime();
+  if (Number.isNaN(ts)) {
+    return { hoursSinceUpdate: 0, level: 'ok' };
+  }
+  const hoursSinceUpdate = Math.max(0, Math.floor((Date.now() - ts) / (1000 * 60 * 60)));
+  if (hoursSinceUpdate >= 72) {
+    return { hoursSinceUpdate, level: 'blocked_72h' };
+  }
+  if (hoursSinceUpdate >= 48) {
+    return { hoursSinceUpdate, level: 'warning_48h' };
+  }
+  return { hoursSinceUpdate, level: 'ok' };
+}
+
+export function slugify(text: string): string {
+  const map: Record<string, string> = {
+    ą: 'a',
+    ć: 'c',
+    ę: 'e',
+    ł: 'l',
+    ń: 'n',
+    ó: 'o',
+    ś: 's',
+    ź: 'z',
+    ż: 'z',
+  };
+  return text
+    .toLowerCase()
+    .split('')
+    .map((ch) => map[ch] ?? ch)
+    .join('')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function isPollExpired(expiresAt: string, isClosed: boolean): boolean {
+  if (isClosed) return true;
+  const ts = new Date(expiresAt).getTime();
+  return !Number.isNaN(ts) && ts < Date.now();
+}

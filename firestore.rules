@@ -1,0 +1,140 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return hasUserDoc() && getUserData().appRole == 'admin';
+    }
+
+    function isPmOrAdmin() {
+      return hasUserDoc() && (getUserData().appRole == 'admin' || getUserData().appRole == 'pm');
+    }
+
+    // 1. Karty postaci i role aplikacyjne użytkowników
+    match /users/{userId} {
+      allow read: if true;
+
+      // Użytkownik może utworzyć własny profil; nie może sam nadać sobie roli admin/pm
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.appRole == 'member';
+
+      // Właściciel edytuje swój profil bez eskalacji appRole; admin może zmieniać role wszystkim
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.appRole == resource.data.appRole
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 2. Projekty (tworzenie/edycja/usuwanie wyłącznie przez admina)
+    match /projects/{projectId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 3. Członkostwo w projektach (użytkownik dołącza / wypisuje własną postać; admin może zarządzać)
+    match /projectMembers/{memberId} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && memberId == (request.resource.data.projectId + '_' + request.auth.uid);
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+      );
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // 4. Atomowe zadania (Pull Board + Anti-Blocker Force Unlock dla admina)
+    match /tasks/{taskId} {
+      allow read: if true;
+      allow create, delete: if isPmOrAdmin();
+
+      allow update: if isAdmin()
+        || isPmOrAdmin()
+        // Przejęcie wolnego zadania z puli DO WZIĘCIA
+        || (
+          isSignedIn()
+          && resource.data.status == 'todo'
+          && request.resource.data.status == 'in_progress'
+          && request.resource.data.assigneeId == request.auth.uid
+        )
+        // Raportowanie postępu, ukończenie lub dobrowolne zwolnienie własnego zadania
+        || (
+          isSignedIn()
+          && resource.data.assigneeId == request.auth.uid
+          && (
+            request.resource.data.assigneeId == request.auth.uid
+            || (request.resource.data.status == 'todo' && request.resource.data.assigneeId == null)
+          )
+        );
+    }
+
+    // 5. Ankiety
+    match /polls/{pollId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isAdmin() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // 6. Głosy w ankietach (tylko otwarta ankieta, jeden głos na użytkownika)
+    match /pollVotes/{voteId} {
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && voteId == (request.resource.data.pollId + '_' + request.auth.uid)
+        && get(/databases/$(database)/documents/polls/$(request.resource.data.pollId)).data.isClosed == false;
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // 7. Wydarzenia
+    match /events/{eventId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if isPmOrAdmin() || (isSignedIn() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // 8. RSVP na wydarzenia
+    match /eventRsvps/{rsvpId} {
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && rsvpId == (request.resource.data.eventId + '_' + request.auth.uid);
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // 9. Ogłoszenia (przypinanie i publikacja wyłącznie przez admina)
+    match /announcements/{annId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 10. Retrospektywy cykli
+    match /retrospectives/{retroId} {
+      allow read: if true;
+      allow create, update, delete: if isPmOrAdmin();
+    }
+  }
+}

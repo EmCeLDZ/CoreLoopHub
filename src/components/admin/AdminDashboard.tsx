@@ -1,0 +1,361 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertOctagon,
+  AlertTriangle,
+  Database,
+  FolderKanban,
+  ShieldCheck,
+  Trash2,
+  Unlock,
+  Users,
+} from 'lucide-react';
+import { getTaskBlockerState } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
+import { useData } from '@/context/DataContext';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { CreateProjectModal } from '@/components/projects/CreateProjectModal';
+import type { AppRole, ProjectStatus } from '@/types';
+
+export function AdminDashboard() {
+  const { isAdmin, isDemoMode } = useAuth();
+  const {
+    users,
+    projects,
+    tasks,
+    polls,
+    events,
+    announcements,
+    setUserAppRole,
+    releaseTaskToPool,
+    addProject,
+    editProject,
+    removeProject,
+    toggleClosePoll,
+    removePoll,
+    removeEvent,
+    removeAnnouncement,
+    runSeedDatabase,
+  } = useData();
+
+  const [createProjOpen, setCreateProjOpen] = useState(false);
+
+  if (!isAdmin && !isDemoMode) {
+    return (
+      <Card className="mx-auto max-w-xl py-12 text-center">
+        <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-red-400" />
+        <h2 className="text-lg font-bold text-white">Brak uprawnień administratora</h2>
+        <p className="mt-2 text-sm text-slate-400">
+          Ten panel jest dostępny wyłącznie dla kont z rolą <code className="font-mono">admin</code>{' '}
+          (lub emaili zdefiniowanych w <code className="font-mono">NEXT_PUBLIC_ADMIN_EMAILS</code>).
+        </p>
+        <div className="mt-5">
+          <Link href="/">
+            <Button variant="secondary">Wróć na stronę główną</Button>
+          </Link>
+        </div>
+      </Card>
+    );
+  }
+
+  const projectMap = new Map(projects.map((p) => [p.id, p]));
+  const userMap = new Map(users.map((u) => [u.uid, u]));
+
+  const atRiskTasks = tasks
+    .filter((t) => t.status === 'in_progress')
+    .map((task) => ({ task, blocker: getTaskBlockerState(task) }))
+    .filter((item) => item.blocker.level !== 'ok')
+    .sort((a, b) => b.blocker.hoursSinceUpdate - a.blocker.hoursSinceUpdate);
+
+  return (
+    <div className="space-y-8">
+      {isDemoMode && (
+        <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-4 text-sm text-sky-100">
+          <strong>Podgląd Panelu Admina w trybie Demo:</strong> widzisz wszystkie narzędzia
+          administracyjne na danych przykładowych. Po skonfigurowaniu Firebase{' '}
+          <code className="font-mono text-sky-300">.env.local</code> dostęp otrzymają wyłącznie
+          konta z rolą <code className="font-mono text-sky-300">admin</code>.
+        </div>
+      )}
+
+      {/* Statystyki i Seed */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="space-y-1">
+          <span className="font-mono text-xs text-slate-500">ZAGROŻONE ZADANIA (&gt;48h)</span>
+          <p className="font-mono text-2xl font-bold text-amber-400">{atRiskTasks.length}</p>
+        </Card>
+        <Card className="space-y-1">
+          <span className="font-mono text-xs text-slate-500">CZŁONKOWIE EKIPY</span>
+          <p className="font-mono text-2xl font-bold text-sky-400">{users.length}</p>
+        </Card>
+        <Card className="space-y-1">
+          <span className="font-mono text-xs text-slate-500">PROJEKTY</span>
+          <p className="font-mono text-2xl font-bold text-emerald-400">{projects.length}</p>
+        </Card>
+        <Card className="flex flex-col justify-between gap-2">
+          <span className="font-mono text-xs text-slate-500">SEED FIRESTORE</span>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" onClick={() => runSeedDatabase(false)}>
+              <Database className="h-3.5 w-3.5" />
+              Zaseeduj puste
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => runSeedDatabase(true)}>
+              Nadpisz demo
+            </Button>
+          </div>
+        </Card>
+      </div>
+
+      {/* Sekcja Anti-Blocker */}
+      <Card className="space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h2 className="text-lg font-bold text-white">
+              Alerty Anti-Blocker (&gt;48h / &gt;72h)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Zadania „W TOKU” bez aktualizacji ze wszystkich projektów — użyj Force Unlock, aby
+              odblokować pulę DO WZIĘCIA.
+            </p>
+          </div>
+          <Badge variant={atRiskTasks.length > 0 ? 'red' : 'emerald'} mono>
+            {atRiskTasks.length} alertów
+          </Badge>
+        </div>
+
+        {atRiskTasks.length === 0 ? (
+          <p className="py-4 text-sm text-emerald-400">
+            Wszystkie aktywne zadania mają świeże aktualizacje (&lt;48h).
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {atRiskTasks.map(({ task, blocker }) => {
+              const proj = projectMap.get(task.projectId);
+              const assignee = task.assigneeId ? userMap.get(task.assigneeId) : undefined;
+              const isCritical = blocker.level === 'blocked_72h';
+
+              return (
+                <div
+                  key={task.id}
+                  className={`flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 ${
+                    isCritical
+                      ? 'border-red-500/50 bg-red-950/15'
+                      : 'border-amber-500/40 bg-amber-950/10'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isCritical ? (
+                        <Badge variant="red" mono>
+                          <AlertOctagon className="h-3.5 w-3.5" />
+                          {blocker.hoursSinceUpdate}h (&gt;72h)
+                        </Badge>
+                      ) : (
+                        <Badge variant="amber" mono>
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          {blocker.hoursSinceUpdate}h (&gt;48h)
+                        </Badge>
+                      )}
+                      <span className="font-mono text-xs text-sky-400">
+                        {proj?.title ?? task.projectId}
+                      </span>
+                    </div>
+                    <h4 className="text-sm font-semibold text-white">{task.title}</h4>
+                    <p className="text-xs text-slate-400">
+                      Przypisany: <strong>{assignee?.displayName ?? 'Nieznany'}</strong> • Ostatnia
+                      notatka: „{task.lastNote || 'brak'}”
+                    </p>
+                  </div>
+
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() =>
+                      releaseTaskToPool(
+                        task.id,
+                        `Force Unlock wykonany z Panelu Admina po ${blocker.hoursSinceUpdate}h ciszy.`
+                      )
+                    }
+                  >
+                    <Unlock className="h-4 w-4" />
+                    Force Unlock
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {/* Role użytkowników */}
+      <Card className="space-y-4">
+        <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
+          <Users className="h-5 w-5 text-sky-400" />
+          <h2 className="text-lg font-bold text-white">Zarządzanie rolami użytkowników</h2>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-800 font-mono text-xs text-slate-400">
+                <th className="pb-3 pr-4">Twórca</th>
+                <th className="pb-3 pr-4">Email / Discord</th>
+                <th className="pb-3 pr-4">Klasa</th>
+                <th className="pb-3">Rola w systemie</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {users.map((u) => (
+                <tr key={u.uid}>
+                  <td className="py-3 pr-4 font-medium text-white">{u.displayName}</td>
+                  <td className="py-3 pr-4 font-mono text-xs text-slate-400">
+                    {u.email} {u.discordHandle ? `• ${u.discordHandle}` : ''}
+                  </td>
+                  <td className="py-3 pr-4 text-xs text-slate-300">{u.primaryRole}</td>
+                  <td className="py-3">
+                    <select
+                      value={u.appRole}
+                      onChange={(e) => setUserAppRole(u.uid, e.target.value as AppRole)}
+                      className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1.5 font-mono text-xs text-white focus:border-sky-500 focus:outline-none"
+                    >
+                      <option value="member">member</option>
+                      <option value="pm">pm</option>
+                      <option value="admin">admin</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Zarządzanie projektami */}
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <FolderKanban className="h-5 w-5 text-sky-400" />
+            <h2 className="text-lg font-bold text-white">Szybkie zarządzanie projektami</h2>
+          </div>
+          <Button size="sm" onClick={() => setCreateProjOpen(true)}>
+            Nowy projekt
+          </Button>
+        </div>
+
+        <div className="space-y-3">
+          {projects.map((proj) => (
+            <div
+              key={proj.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0b0e14] p-3.5"
+            >
+              <div>
+                <Link
+                  href={`/projekty/${proj.slug}`}
+                  className="font-semibold text-white hover:text-sky-300"
+                >
+                  {proj.title}
+                </Link>
+                <p className="font-mono text-xs text-slate-500">/{proj.slug}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={proj.status}
+                  onChange={(e) =>
+                    editProject(proj.id, { status: e.target.value as ProjectStatus })
+                  }
+                  className="rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white"
+                >
+                  <option value="Propozycja do głosowania">Propozycja do głosowania</option>
+                  <option value="Aktywny — Cykl #1">Aktywny — Cykl #1</option>
+                  <option value="Wstrzymany">Wstrzymany</option>
+                  <option value="Ukończony">Ukończony</option>
+                </select>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => removeProject(proj.id)}
+                  title="Usuń projekt"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Szybkie zarządzanie Hubem */}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card className="space-y-3">
+          <h3 className="font-mono text-xs uppercase tracking-wider text-sky-400">
+            Ankiety ({polls.length})
+          </h3>
+          {polls.map((p) => (
+            <div
+              key={p.id}
+              className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 text-xs"
+            >
+              <span className="truncate text-slate-200">{p.question}</span>
+              <div className="flex shrink-0 gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => toggleClosePoll(p.id, !p.isClosed)}
+                >
+                  {p.isClosed ? 'Otwórz' : 'Zamknij'}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => removePoll(p.id)}>
+                  <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                </Button>
+              </div>
+            </div>
+          ))}
+        </Card>
+
+        <Card className="space-y-3">
+          <h3 className="font-mono text-xs uppercase tracking-wider text-sky-400">
+            Wydarzenia ({events.length})
+          </h3>
+          {events.map((ev) => (
+            <div
+              key={ev.id}
+              className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 text-xs"
+            >
+              <span className="truncate text-slate-200">{ev.title}</span>
+              <Button variant="ghost" size="sm" onClick={() => removeEvent(ev.id)}>
+                <Trash2 className="h-3.5 w-3.5 text-red-400" />
+              </Button>
+            </div>
+          ))}
+        </Card>
+
+        <Card className="space-y-3">
+          <h3 className="font-mono text-xs uppercase tracking-wider text-sky-400">
+            Ogłoszenia ({announcements.length})
+          </h3>
+          {announcements.map((ann) => (
+            <div
+              key={ann.id}
+              className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 text-xs"
+            >
+              <span className="truncate text-slate-200">{ann.title}</span>
+              <Button variant="ghost" size="sm" onClick={() => removeAnnouncement(ann.id)}>
+                <Trash2 className="h-3.5 w-3.5 text-red-400" />
+              </Button>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      <CreateProjectModal
+        open={createProjOpen}
+        onClose={() => setCreateProjOpen(false)}
+        onCreate={addProject}
+      />
+    </div>
+  );
+}

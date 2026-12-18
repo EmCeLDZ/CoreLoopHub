@@ -1,0 +1,280 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowRight,
+  Box,
+  Clock,
+  ExternalLink,
+  FolderKanban,
+  Handshake,
+  HeartOff,
+  MessageSquareHeart,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+} from 'lucide-react';
+import { DISCORD_URL, ROLE_SHORT_LABELS } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { useData } from '@/context/DataContext';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+
+const RULES = [
+  {
+    icon: Handshake,
+    title: 'Brak oceny na starcie',
+    desc: 'Każdy przychodzi z własnej woli — niezależnie czy ma 10 lat doświadczenia, czy otwiera Unreal Engine pierwszy raz. Jeśli utkniesz, Twoim zadaniem jest głośno o tym powiedzieć, aż ktoś weźmie Cię pod skrzydła.',
+  },
+  {
+    icon: MessageSquareHeart,
+    title: 'Komunikacja > ego',
+    desc: 'Obok skilla technicznego liczy się asertywność i komunikatywność — wychodzimy z naszych „lochów” i uczymy się realnej pracy zespołowej zamiast chować się przed feedbackiem.',
+  },
+  {
+    icon: HeartOff,
+    title: 'Zero dramy przy odpadaniu',
+    desc: 'Brak etatu = pełne zrozumienie dla pracy, studiów i życia prywatnego. Jedyny wymóg to krótki komunikat na Discordzie lub w hubie, żeby nie blokować reszty ekipy.',
+  },
+  {
+    icon: Scale,
+    title: 'Zasada Fair Play (bez NDA)',
+    desc: 'Własne assety, dźwięki i screeny z postępów możesz bez problemu wrzucać do portfolio. Nie udostępniamy jednak publicznie całych buildów ani źródeł poza CoreLoop bez zgody zespołu.',
+  },
+];
+
+const WORKFLOW_STEPS = [
+  {
+    step: '01',
+    icon: Box,
+    title: 'Szkielet (Tydzień 1–2)',
+    desc: 'Budujemy grywalny 30-sekundowy core loop / graybox na szarych blokach lub darmowych assetach z Fab/Quixel. Najpierw sprawdzamy, czy gra w ogóle działa i daje frajdę.',
+  },
+  {
+    step: '02',
+    icon: FolderKanban,
+    title: 'Atomowe Zadania (2–4h) + Pull System',
+    desc: 'Nikt nikomu niczego nie narzuca. Wchodzisz na tablicę projektu i sam przejmujesz jedno małe zadanie z puli DO WZIĘCIA, dopasowane do Twojego czasu w ten weekend.',
+  },
+  {
+    step: '03',
+    icon: Clock,
+    title: 'Anti-Blocker (48–72h) & Ewolucja Cykli',
+    desc: 'Po 2–3 dniach ciszy zadanie wraca bezpiecznie do puli, żeby projekt nie stał. Po każdym cyklu robimy krótkie retro: co zostaje, a co wyrzucamy w kolejnym cyklu.',
+  },
+];
+
+export default function HomePage() {
+  const router = useRouter();
+  const { user, signInWithGoogle } = useAuth();
+  const { projects, projectMembers } = useData();
+
+  const handleCharacterCta = async () => {
+    if (user) {
+      router.push('/postac');
+      return;
+    }
+    await signInWithGoogle();
+    router.push('/postac');
+  };
+
+  return (
+    <div>
+      {/* Hero z siatką Unreal Blueprint */}
+      <section className="bg-blueprint-grid relative overflow-hidden border-b border-slate-800/90 py-16 sm:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl space-y-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="sky" mono>
+                <Sparkles className="h-3.5 w-3.5" />
+                CYKL #1 • UNREAL ENGINE • PO GODZINACH
+              </Badge>
+              <Badge variant="emerald" mono>
+                ZERO KORPO-SCRUMA • ZERO KICKSTARTERA
+              </Badge>
+            </div>
+
+            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-tight">
+              CoreLoop Project —{' '}
+              <span className="text-sky-400">
+                koniec z wiecznym prototypowaniem.
+              </span>{' '}
+              Kończymy małe gry w krótkich cyklach.
+            </h1>
+
+            <p className="text-base text-slate-300 sm:text-lg leading-relaxed">
+              Kolaboracyjna inicjatywa gamedevowa tworzona po godzinach i w weekendy. Uczymy się
+              realnej współpracy, budujemy konkretne gry do portfolio i wypychamy grywalne buildy
+              zamiast kolejnych niedokończonych folderów na dysku.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Button size="lg" variant="primary" onClick={handleCharacterCta}>
+                <UserPlus className="h-5 w-5" />
+                Stwórz swoją postać
+              </Button>
+              <Link href="/projekty">
+                <Button size="lg" variant="secondary">
+                  Zobacz projekty
+                  <ArrowRight className="h-5 w-5" />
+                </Button>
+              </Link>
+              <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">
+                <Button size="lg" variant="outline">
+                  Discord CoreLoop
+                  <ExternalLink className="h-4 w-4" />
+                </Button>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Zasady Gry */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-10 max-w-2xl space-y-2">
+          <span className="font-mono text-xs uppercase tracking-widest text-sky-400">
+            Czym jesteśmy / Zasady Gry
+          </span>
+          <h2 className="text-2xl font-bold text-white sm:text-3xl">
+            Proste reguły, dzięki którym zespoły nie rozpadają się po pierwszym tygodniu
+          </h2>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          {RULES.map((rule) => {
+            const Icon = rule.icon;
+            return (
+              <Card key={rule.title} glow className="flex gap-4">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-400">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-bold text-white">{rule.title}</h3>
+                  <p className="text-sm text-slate-400 leading-relaxed">{rule.desc}</p>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Workflow v1.0 */}
+      <section className="border-y border-slate-800/80 bg-[#0d111a] py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <span className="font-mono text-xs uppercase tracking-widest text-emerald-400">
+                Jak pracujemy • Workflow v1.0
+              </span>
+              <h2 className="text-2xl font-bold text-white sm:text-3xl">
+                Od szarych bloków do grywalnego buildu w 3 krokach
+              </h2>
+            </div>
+            <Link href="/hub">
+              <Button variant="outline" size="sm">
+                Zobacz ankiety i retro Cyklu #1
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-3">
+            {WORKFLOW_STEPS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Card key={item.step} className="relative flex flex-col gap-4 border-slate-800 bg-[#111622]">
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 py-1 font-mono text-xs font-bold text-sky-300">
+                      KROK {item.step}
+                    </span>
+                    <Icon className="h-5 w-5 text-slate-500" />
+                  </div>
+                  <h3 className="text-lg font-bold text-white">{item.title}</h3>
+                  <p className="text-sm text-slate-400 leading-relaxed">{item.desc}</p>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Podgląd 3 startowych koncepcji Cyklu #1 */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2">
+            <span className="font-mono text-xs uppercase tracking-widest text-sky-400">
+              Cykl #1 • Koncepcje Startowe
+            </span>
+            <h2 className="text-2xl font-bold text-white sm:text-3xl">
+              3 projekty zaprojektowane tak, żeby realnie je dowieźć
+            </h2>
+          </div>
+          <Link href="/projekty">
+            <Button variant="secondary" size="sm">
+              Wszystkie projekty
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          {projects.slice(0, 3).map((proj) => {
+            const membersCount = projectMembers.filter((m) => m.projectId === proj.id).length;
+            return (
+              <Card key={proj.id} glow className="flex flex-col justify-between gap-5">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge
+                      variant={proj.status === 'Aktywny — Cykl #1' ? 'emerald' : 'sky'}
+                    >
+                      {proj.status}
+                    </Badge>
+                    <span className="font-mono text-xs text-slate-400">
+                      {proj.perspective} • {proj.scopeLevel}
+                    </span>
+                  </div>
+
+                  <h3 className="text-xl font-bold text-white">{proj.title}</h3>
+                  <p className="text-sm text-slate-300 leading-relaxed">{proj.tagline}</p>
+
+                  <div className="rounded-xl border border-slate-800 bg-[#0b0e14] p-3 text-xs text-slate-400">
+                    <span className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-sky-400">
+                      Dlaczego dowieziemy
+                    </span>
+                    {proj.whyWeShipIt}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {proj.neededRoles.slice(0, 4).map((r) => (
+                      <Badge key={r} variant="slate" mono>
+                        {ROLE_SHORT_LABELS[r] ?? r}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-slate-800/80 pt-4">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-400">
+                    <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                    {membersCount} osób w składzie
+                  </span>
+                  <Link href={`/projekty/${proj.slug}`}>
+                    <Button variant="primary" size="sm">
+                      Wejdź do projektu
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}

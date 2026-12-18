@@ -1,0 +1,287 @@
+export const DISCORD_URL = 'https://discord.gg/5auKwqe5Yy';
+
+export const GAME_ROLES = [
+  'Programowanie — Unreal Engine (Blueprints / C++)',
+  'Programowanie — Unity (C#)',
+  'Grafika 2D / Concept Art / UI',
+  'Grafika 3D / Modele / Tekstury',
+  'Animacja',
+  'VFX',
+  'Audio / Dźwięk / Muzyka',
+  'Game Design / Level Design / Fabuła',
+  'QA / Testowanie / Feedback',
+  'Organizacja / PM / Produkcja',
+  'Inna / dopiero szukam ścieżki',
+] as const;
+
+export type GameRole = (typeof GAME_ROLES)[number];
+
+export const ROLE_SHORT_LABELS: Record<GameRole, string> = {
+  'Programowanie — Unreal Engine (Blueprints / C++)': 'UE5 BP/C++',
+  'Programowanie — Unity (C#)': 'Unity C#',
+  'Grafika 2D / Concept Art / UI': '2D / UI',
+  'Grafika 3D / Modele / Tekstury': '3D / Modele',
+  'Animacja': 'Animacja',
+  'VFX': 'VFX',
+  'Audio / Dźwięk / Muzyka': 'Audio',
+  'Game Design / Level Design / Fabuła': 'Design / LD',
+  'QA / Testowanie / Feedback': 'QA',
+  'Organizacja / PM / Produkcja': 'PM / Org',
+  'Inna / dopiero szukam ścieżki': 'Odkrywa ścieżkę',
+};
+
+export const EXPERIENCE_LEVELS = [
+  'Nowicjusz',
+  'Początkujący / Junior',
+  'Średniozaawansowany / Mid',
+  'Doświadczony / Senior',
+  'Weteran',
+] as const;
+
+export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
+
+export const AVAILABILITY_STATUSES = [
+  'Aktywny',
+  'Ograniczony czas',
+  'Przerwa',
+] as const;
+
+export type AvailabilityStatus = (typeof AVAILABILITY_STATUSES)[number];
+
+export const PREFERRED_TIMES_OPTIONS = [
+  'Dni robocze wieczorem (18:00–23:00)',
+  'Dni robocze rano / południe',
+  'Weekendy rano / południe',
+  'Weekendy popołudnie / wieczór',
+  'Elastycznie / asynchronicznie',
+] as const;
+
+export const SUGGESTED_SKILLS = [
+  'UE5',
+  'Blueprints',
+  'C++',
+  'Unity',
+  'C#',
+  'Blender',
+  'Substance Painter',
+  'ZBrush',
+  'Figma',
+  'Photoshop',
+  'Aseprite',
+  'Niagara VFX',
+  'FMOD',
+  'Wwise',
+  'Reaper',
+  'Git LFS',
+  'Perforce',
+  'Level Design',
+  'Graybox',
+  'Optimization',
+  'QA',
+  'UI/UX',
+  'Control Rig',
+] as const;
+
+export interface PresetAvatar {
+  id: string;
+  label: string;
+  url: string;
+}
+
+function makeAvatarSvg(bg: string, accent: string, glyph: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="20" fill="${bg}"/><rect x="6" y="6" width="108" height="108" rx="16" fill="none" stroke="${accent}" stroke-width="2" stroke-opacity="0.45"/><path d="M20 20h12M20 20v12M100 20H88M100 20v12M20 100h12M20 100V88M100 100H88M100 100V88" stroke="${accent}" stroke-width="2" stroke-opacity="0.7" fill="none"/><text x="60" y="72" text-anchor="middle" font-family="monospace" font-weight="700" font-size="38" fill="${accent}">${glyph}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+export const PRESET_AVATARS: PresetAvatar[] = [
+  { id: 'bp', label: 'Blueprint', url: makeAvatarSvg('#0c1929', '#38bdf8', 'BP') },
+  { id: 'cpp', label: 'C++ Core', url: makeAvatarSvg('#131726', '#60a5fa', 'C+') },
+  { id: 'mesh', label: '3D Mesh', url: makeAvatarSvg('#0f241f', '#34d399', '3D') },
+  { id: 'sfx', label: 'Audio Wave', url: makeAvatarSvg('#231810', '#fbbf24', 'FX') },
+  { id: 'gd', label: 'Game Design', url: makeAvatarSvg('#1e152a', '#c084fc', 'GD') },
+  { id: 'qa', label: 'Bug Hunter', url: makeAvatarSvg('#261217', '#f87171', 'QA') },
+];
+
+export type AppRole = 'admin' | 'pm' | 'member';
+
+export interface PortfolioLinks {
+  artstation?: string;
+  github?: string;
+  itch?: string;
+  soundcloud?: string;
+}
+
+export interface CharacterStats {
+  tech: number;
+  art: number;
+  design: number;
+  audio: number;
+  communication: number;
+  organization: number;
+}
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  discordHandle: string;
+  avatarUrl: string;
+  bio: string;
+  portfolioLinks: PortfolioLinks;
+  primaryRole: GameRole;
+  secondaryRoles: GameRole[];
+  experienceLevel: ExperienceLevel;
+  experienceDetails: string;
+  stats: CharacterStats;
+  skills: string[];
+  hoursPerWeek: number;
+  preferredTimes: string[];
+  timezone: string;
+  isMentor: boolean;
+  mentoringTopics: string;
+  needsMentor: boolean;
+  availabilityStatus: AvailabilityStatus;
+  appRole: AppRole;
+  hasCompletedProfile: boolean;
+  updatedAt: string;
+}
+
+export type ProjectStatus =
+  | 'Propozycja do głosowania'
+  | 'Aktywny — Cykl #1'
+  | 'Wstrzymany'
+  | 'Ukończony';
+
+export type ProjectScopeLevel = 'Mały' | 'Średni' | 'Kompaktowy';
+
+export interface ProjectMilestone {
+  phase: string;
+  title: string;
+  items: string[];
+}
+
+export interface ProjectLinks {
+  repoInfo: string;
+  sandboxUrl: string;
+  buildUrl: string;
+  driveUrl: string;
+}
+
+export interface Project {
+  id: string;
+  slug: string;
+  title: string;
+  tagline: string;
+  description: string;
+  genre: string;
+  perspective: string;
+  engine: string;
+  scopeLevel: ProjectScopeLevel;
+  whyWeShipIt: string;
+  coreLoopSteps: string[];
+  status: ProjectStatus;
+  coverAccent: string;
+  neededRoles: GameRole[];
+  links: ProjectLinks;
+  milestones: ProjectMilestone[];
+  createdAt: string;
+}
+
+export interface ProjectMember {
+  id: string;
+  projectId: string;
+  userId: string;
+  roleInProject: GameRole;
+  note: string;
+  joinedAt: string;
+}
+
+export type TaskStatus = 'todo' | 'in_progress' | 'done';
+
+export interface TaskItem {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string;
+  roleTag: GameRole;
+  estimatedHours: string;
+  status: TaskStatus;
+  assigneeId: string | null;
+  claimedAt: string | null;
+  lastUpdateAt: string | null;
+  lastNote: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface PollOption {
+  id: string;
+  label: string;
+}
+
+export interface Poll {
+  id: string;
+  question: string;
+  options: PollOption[];
+  allowMultiple: boolean;
+  isAnonymous: boolean;
+  expiresAt: string;
+  isClosed: boolean;
+  projectId?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface PollVote {
+  id: string;
+  pollId: string;
+  userId: string;
+  selectedOptionIds: string[];
+  votedAt: string;
+}
+
+export type HubEventType =
+  | 'Call organizacyjny'
+  | 'Co-working'
+  | 'Playtest buildu'
+  | 'Check-in tygodniowy';
+
+export interface HubEvent {
+  id: string;
+  title: string;
+  type: HubEventType;
+  startsAt: string;
+  durationMinutes: number;
+  discordChannel: string;
+  agenda: string[];
+  projectId?: string;
+  callUrl?: string;
+  createdBy: string;
+}
+
+export type RsvpStatus = 'going' | 'maybe' | 'not_going';
+
+export interface EventRsvp {
+  id: string;
+  eventId: string;
+  userId: string;
+  status: RsvpStatus;
+  updatedAt: string;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  pinned: boolean;
+  authorId: string;
+  createdAt: string;
+}
+
+export interface Retrospective {
+  id: string;
+  cycleLabel: string;
+  workedWell: string[];
+  blockedUs: string[];
+  updatedAt: string;
+}
