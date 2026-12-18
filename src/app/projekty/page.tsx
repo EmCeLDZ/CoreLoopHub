@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FolderKanban, Plus } from 'lucide-react';
+import { Database, FolderKanban, Plus } from 'lucide-react';
 import type { GameRole, Project, ProjectStatus } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
@@ -33,6 +33,7 @@ export default function ProjektyPage() {
     addProject,
     joinProjectTeam,
     leaveProjectTeam,
+    runSeedDatabase,
   } = useData();
   const { showToast } = useToast();
 
@@ -113,6 +114,24 @@ export default function ProjektyPage() {
 
       {loading ? (
         <PageSkeletonGrid count={3} />
+      ) : projects.length === 0 ? (
+        <EmptyState
+          icon={FolderKanban}
+          title="Brak projektów w bazie Firestore"
+          description={
+            isAdmin
+              ? 'Baza jest jeszcze pusta. Kliknij przycisk poniżej, aby wgrać 3 startowe projekty Cyklu #1, przykładowe zadania, ankiety i wydarzenia.'
+              : 'Administrator nie zaseedował jeszcze projektów startowych Cyklu #1.'
+          }
+          action={
+            isAdmin ? (
+              <Button variant="primary" onClick={() => runSeedDatabase(false)}>
+                <Database className="h-4 w-4" />
+                Zaseeduj 3 projekty startowe
+              </Button>
+            ) : undefined
+          }
+        />
       ) : filteredProjects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}

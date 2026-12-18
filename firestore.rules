@@ -45,11 +45,13 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isSignedIn();
 
-      // Użytkownik może utworzyć własny profil; nie może sam nadać sobie roli admin/pm
-      allow create: if isOwner(userId)
+      // Użytkownik może utworzyć własny profil z rolą member; admin może seedować konta demo
+      allow create: if isAdmin() || (
+        isOwner(userId)
         && request.resource.data.uid == userId
         && request.resource.data.appRole == 'member'
-        && validUserFields(request.resource.data);
+        && validUserFields(request.resource.data)
+      );
 
       // Właściciel edytuje swój profil bez eskalacji appRole; admin może zmieniać role wszystkim
       allow update: if isAdmin() || (

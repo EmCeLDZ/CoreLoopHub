@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ToastProvider } from '@/context/ToastContext';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { DataProvider } from '@/context/DataContext';
 import { Navbar } from '@/components/layout/Navbar';
@@ -31,16 +32,18 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pl" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="flex min-h-screen flex-col bg-[#0b0e14] text-slate-200 antialiased">
+      <body className="flex min-h-screen flex-col bg-[var(--cl-bg-base)] text-slate-200 antialiased">
         <ToastProvider>
-          <AuthProvider>
-            <DataProvider>
-              <Navbar />
-              <DemoBanner />
-              <main className="flex-1">{children}</main>
-              <Footer />
-            </DataProvider>
-          </AuthProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <DataProvider>
+                <Navbar />
+                <DemoBanner />
+                <main className="flex-1">{children}</main>
+                <Footer />
+              </DataProvider>
+            </AuthProvider>
+          </ThemeProvider>
         </ToastProvider>
       </body>
     </html>

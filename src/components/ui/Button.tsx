@@ -6,11 +6,11 @@ type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT_STYLES: Record<ButtonVariant, string> = {
   primary:
-    'bg-sky-500 text-slate-950 font-semibold hover:bg-sky-400 shadow-lg shadow-sky-500/15 border border-sky-400/50',
+    'btn-nextgen-primary text-slate-950 font-semibold hover:brightness-110 border border-white/20',
   secondary:
-    'bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700',
+    'bg-slate-800/90 text-slate-100 hover:bg-slate-700 border border-slate-700/90 hover:border-slate-600',
   outline:
-    'bg-transparent text-slate-200 border border-slate-700 hover:border-sky-500/50 hover:bg-sky-500/10 hover:text-sky-200',
+    'bg-transparent text-slate-200 border border-slate-700 hover:border-[var(--cl-accent)] hover:bg-[rgb(var(--cl-accent-rgb)/0.12)] hover:text-white',
   ghost:
     'bg-transparent text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent',
   danger:
@@ -40,7 +40,7 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center font-medium transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
         VARIANT_STYLES[variant],
         SIZE_STYLES[size],
         className

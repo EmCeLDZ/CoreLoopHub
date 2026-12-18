@@ -9,8 +9,8 @@ export function Card({ glow = false, className, children, ...props }: CardProps)
   return (
     <div
       className={cn(
-        'rounded-xl border border-slate-800 bg-[#111622] p-5',
-        glow && 'transition-colors hover:border-sky-500/40',
+        'nextgen-card rounded-xl border border-slate-800/90 p-5 backdrop-blur-sm',
+        glow && 'nextgen-card-glow',
         className
       )}
       {...props}

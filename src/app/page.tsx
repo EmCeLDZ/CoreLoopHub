@@ -84,23 +84,63 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* Hero z siatką Unreal Blueprint */}
+      {/* Hero z siatką Unreal Blueprint + Next-Gen HUD */}
       <section className="bg-blueprint-grid relative overflow-hidden border-b border-slate-800/90 py-16 sm:py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl space-y-6">
+        {/* Ambient glow orbs */}
+        <div
+          aria-hidden="true"
+          className="animate-float-orb pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full blur-[110px]"
+          style={{ backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.22)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="animate-float-orb pointer-events-none absolute -bottom-24 right-1/5 h-64 w-64 rounded-full blur-[110px]"
+          style={{
+            backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.14)',
+            animationDelay: '3s',
+          }}
+        />
+        {/* Subtelny skaner HUD */}
+        <div
+          aria-hidden="true"
+          className="animate-scanline pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-transparent via-[rgb(var(--cl-accent-rgb)/0.08)] to-transparent"
+        />
+
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="animate-fade-up max-w-3xl space-y-6">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="sky" mono>
-                <Sparkles className="h-3.5 w-3.5" />
+              <Badge
+                variant="sky"
+                mono
+                className="border-[rgb(var(--cl-accent-rgb)/0.45)] bg-[rgb(var(--cl-accent-rgb)/0.12)] text-white"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span
+                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                    style={{ backgroundColor: 'var(--cl-accent)' }}
+                  />
+                  <span
+                    className="relative inline-flex h-2 w-2 rounded-full"
+                    style={{ backgroundColor: 'var(--cl-accent)' }}
+                  />
+                </span>
                 CYKL #1 • UNREAL ENGINE • PO GODZINACH
               </Badge>
               <Badge variant="emerald" mono>
+                <Sparkles className="h-3.5 w-3.5" />
                 ZERO KORPO-SCRUMA • ZERO KICKSTARTERA
               </Badge>
             </div>
 
-            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-tight">
+            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-[1.12]">
               CoreLoop Project —{' '}
-              <span className="text-sky-400">
+              <span
+                className="bg-clip-text text-transparent"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(90deg, var(--cl-accent), #e2e8f0 95%)',
+                }}
+              >
                 koniec z wiecznym prototypowaniem.
               </span>{' '}
               Kończymy małe gry w krótkich cyklach.
@@ -146,11 +186,23 @@ export default function HomePage() {
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
-          {RULES.map((rule) => {
+          {RULES.map((rule, idx) => {
             const Icon = rule.icon;
             return (
-              <Card key={rule.title} glow className="flex gap-4">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-400">
+              <Card
+                key={rule.title}
+                glow
+                className="animate-fade-up flex gap-4"
+                style={{ animationDelay: `${idx * 80}ms` }}
+              >
+                <div
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border"
+                  style={{
+                    borderColor: 'rgb(var(--cl-accent-rgb) / 0.35)',
+                    backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.12)',
+                    color: 'var(--cl-accent)',
+                  }}
+                >
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="space-y-1.5">
@@ -184,15 +236,26 @@ export default function HomePage() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-3">
-            {WORKFLOW_STEPS.map((item) => {
+            {WORKFLOW_STEPS.map((item, idx) => {
               const Icon = item.icon;
               return (
-                <Card key={item.step} className="relative flex flex-col gap-4 border-slate-800 bg-[#111622]">
+                <Card
+                  key={item.step}
+                  glow
+                  className="animate-fade-up relative flex flex-col gap-4 border-slate-800"
+                  style={{ animationDelay: `${idx * 100}ms` }}
+                >
                   <div className="flex items-center justify-between">
-                    <span className="rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 py-1 font-mono text-xs font-bold text-sky-300">
+                    <span
+                      className="rounded-lg border px-2.5 py-1 font-mono text-xs font-bold text-white"
+                      style={{
+                        borderColor: 'rgb(var(--cl-accent-rgb) / 0.45)',
+                        backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.14)',
+                      }}
+                    >
                       KROK {item.step}
                     </span>
-                    <Icon className="h-5 w-5 text-slate-500" />
+                    <Icon className="h-5 w-5 text-slate-400" />
                   </div>
                   <h3 className="text-lg font-bold text-white">{item.title}</h3>
                   <p className="text-sm text-slate-400 leading-relaxed">{item.desc}</p>

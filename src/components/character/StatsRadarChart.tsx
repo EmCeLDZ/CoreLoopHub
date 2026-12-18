@@ -9,6 +9,7 @@ import {
   RadarChart,
   ResponsiveContainer,
 } from 'recharts';
+import { useTheme } from '@/context/ThemeContext';
 import type { CharacterStats } from '@/types';
 
 interface StatsRadarChartProps {
@@ -17,6 +18,7 @@ interface StatsRadarChartProps {
 }
 
 export function StatsRadarChart({ stats, height = 240 }: StatsRadarChartProps) {
+  const { theme } = useTheme();
   const data = [
     { subject: 'Tech/Kod', value: stats.tech, fullMark: 10 },
     { subject: 'Art/UI', value: stats.art, fullMark: 10 },
@@ -44,10 +46,10 @@ export function StatsRadarChart({ stats, height = 240 }: StatsRadarChartProps) {
           <Radar
             name="Statystyki"
             dataKey="value"
-            stroke="#38bdf8"
+            stroke={theme.accent}
             strokeWidth={2}
-            fill="#38bdf8"
-            fillOpacity={0.22}
+            fill={theme.accent}
+            fillOpacity={0.25}
           />
         </RadarChart>
       </ResponsiveContainer>

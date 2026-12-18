@@ -19,6 +19,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
+import { ThemeCustomizer } from '@/components/layout/ThemeCustomizer';
 
 const NAV_LINKS = [
   { href: '/', label: 'Start', icon: Home },
@@ -41,16 +42,27 @@ export function Navbar() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-white transition-opacity hover:opacity-90"
+          className="group flex items-center gap-2.5 text-white transition-opacity hover:opacity-95"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-400">
+          <div
+            className="flex h-9 w-9 items-center justify-center rounded-lg border transition-transform duration-300 group-hover:scale-105"
+            style={{
+              borderColor: 'rgb(var(--cl-accent-rgb) / 0.45)',
+              backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.14)',
+              color: 'var(--cl-accent)',
+              boxShadow: '0 0 18px -4px rgb(var(--cl-accent-rgb) / 0.45)',
+            }}
+          >
             <Cpu className="h-5 w-5" />
           </div>
           <div className="leading-none">
             <span className="block text-sm font-bold tracking-tight sm:text-base">
               CoreLoop Project
             </span>
-            <span className="block font-mono text-[10px] uppercase tracking-widest text-sky-400/90">
+            <span
+              className="block font-mono text-[10px] uppercase tracking-widest"
+              style={{ color: 'var(--cl-accent)' }}
+            >
               Cykl #1 • UE5 Hub
             </span>
           </div>
@@ -65,9 +77,9 @@ export function Navbar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all',
                   active
-                    ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                    ? 'border border-[rgb(var(--cl-accent-rgb)/0.4)] bg-[rgb(var(--cl-accent-rgb)/0.15)] text-white shadow-sm'
                     : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent'
                 )}
               >
@@ -92,7 +104,8 @@ export function Navbar() {
           )}
         </nav>
 
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2.5 lg:flex">
+          <ThemeCustomizer />
           {loading ? (
             <div className="h-9 w-36 animate-pulse rounded-lg bg-slate-800" />
           ) : user ? (
@@ -134,14 +147,17 @@ export function Navbar() {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          className="inline-flex items-center justify-center rounded-lg border border-slate-800 p-2 text-slate-300 hover:bg-slate-800 lg:hidden"
-          aria-label="Otwórz menu"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 lg:hidden">
+          <ThemeCustomizer />
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className="inline-flex items-center justify-center rounded-lg border border-slate-800 p-2 text-slate-300 hover:bg-slate-800"
+            aria-label="Otwórz menu"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
