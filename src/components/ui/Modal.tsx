@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -28,6 +29,12 @@ export function Modal({
   maxWidth = 'lg',
   children,
 }: ModalProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -37,18 +44,18 @@ export function Modal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
         className={cn(
-          'relative max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-slate-800 bg-[#111622] p-6 shadow-2xl',
+          'relative max-h-[90dvh] w-full overflow-y-auto rounded-2xl border border-slate-800 bg-[#111622] p-5 shadow-2xl sm:p-6',
           WIDTH_CLASSES[maxWidth]
         )}
         onClick={(e) => e.stopPropagation()}
@@ -69,6 +76,7 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
