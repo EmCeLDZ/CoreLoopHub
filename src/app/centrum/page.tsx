@@ -99,14 +99,14 @@ function CentrumContent() {
         : []
     );
     return tasks
-      .filter((t) => t.status === 'todo')
+      .filter((t) => t.status === 'todo' && projectMap.has(t.projectId))
       .sort((a, b) => {
         const aMatch = myRoles.has(a.roleTag) ? 1 : 0;
         const bMatch = myRoles.has(b.roleTag) ? 1 : 0;
         return bMatch - aMatch;
       })
       .slice(0, 6);
-  }, [tasks, currentProfile]);
+  }, [tasks, currentProfile, projectMap]);
 
   if (!isDemoMode && !authLoading && !user) {
     return (

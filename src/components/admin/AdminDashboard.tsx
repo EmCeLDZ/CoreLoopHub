@@ -68,7 +68,7 @@ export function AdminDashboard() {
   const userMap = new Map(users.map((u) => [u.uid, u]));
 
   const atRiskTasks = tasks
-    .filter((t) => t.status === 'in_progress')
+    .filter((t) => t.status === 'in_progress' && projectMap.has(t.projectId))
     .map((task) => ({ task, blocker: getTaskBlockerState(task) }))
     .filter((item) => item.blocker.level !== 'ok')
     .sort((a, b) => b.blocker.hoursSinceUpdate - a.blocker.hoursSinceUpdate);
