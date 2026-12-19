@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   AlertOctagon,
   AlertTriangle,
-  Database,
   FolderKanban,
   Lightbulb,
   ShieldCheck,
@@ -27,6 +26,7 @@ export function AdminDashboard() {
   const {
     users,
     projects,
+    projectPitches,
     tasks,
     polls,
     events,
@@ -41,7 +41,6 @@ export function AdminDashboard() {
     removePoll,
     removeEvent,
     removeAnnouncement,
-    runSeedDatabase,
   } = useData();
 
   const [createProjOpen, setCreateProjOpen] = useState(false);
@@ -98,17 +97,11 @@ export function AdminDashboard() {
           <span className="font-mono text-xs text-slate-500">PROJEKTY</span>
           <p className="font-mono text-2xl font-bold text-emerald-400">{projects.length}</p>
         </Card>
-        <Card className="flex flex-col justify-between gap-2">
-          <span className="font-mono text-xs text-slate-500">SEED FIRESTORE</span>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" onClick={() => runSeedDatabase(false)}>
-              <Database className="h-3.5 w-3.5" />
-              Zaseeduj puste
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => runSeedDatabase(true)}>
-              Nadpisz demo
-            </Button>
-          </div>
+        <Card className="space-y-1">
+          <span className="font-mono text-xs text-slate-500">POMYSŁY NA GIEŁDZIE</span>
+          <p className="font-mono text-2xl font-bold text-purple-400">
+            {projectPitches.filter((p) => p.status === 'voting').length}
+          </p>
         </Card>
       </div>
 

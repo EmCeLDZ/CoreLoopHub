@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Database, FolderKanban, Lightbulb, Plus } from 'lucide-react';
+import { FolderKanban, Lightbulb, Plus } from 'lucide-react';
 import type { GameRole, Project, ProjectStatus } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
@@ -38,7 +38,6 @@ function ProjektyContent() {
     joinProjectTeam,
     leaveProjectTeam,
     moveProjectToPitch,
-    runSeedDatabase,
   } = useData();
   const { showToast } = useToast();
 
@@ -167,19 +166,17 @@ function ProjektyContent() {
       ) : projects.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title="Brak projektów w bazie Firestore"
+          title="Brak aktywnych projektów"
           description={
             isAdmin
-              ? 'Baza jest jeszcze pusta. Kliknij przycisk poniżej, aby wgrać 3 startowe projekty Cyklu #1, przykładowe zadania, ankiety i wydarzenia.'
-              : 'Administrator nie zaseedował jeszcze projektów startowych Cyklu #1.'
+              ? 'Dodaj nowy projekt przyciskiem powyżej albo awansuj zwycięski pomysł z Giełdy Pomysłów.'
+              : 'Sprawdź zakładkę Giełda Pomysłów lub poczekaj na uruchomienie kolejnego projektu.'
           }
           action={
-            isAdmin ? (
-              <Button variant="primary" onClick={() => runSeedDatabase(false)}>
-                <Database className="h-4 w-4" />
-                Zaseeduj 3 projekty startowe
-              </Button>
-            ) : undefined
+            <Button variant="outline" onClick={() => setActiveTab('pitches')}>
+              <Lightbulb className="h-4 w-4" />
+              Otwórz Giełdę Pomysłów
+            </Button>
           }
         />
       ) : filteredProjects.length === 0 ? (
