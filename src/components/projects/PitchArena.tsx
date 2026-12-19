@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
   ChevronUp,
@@ -29,6 +29,8 @@ const ENGINE_FILTERS = ['ALL', 'Dowolny', 'Unreal Engine 5', 'Unity', 'Godot'];
 
 export function PitchArena() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const openNewParam = searchParams.get('nowy') === '1';
   const { user, profile, isAdmin, isDemoMode, signInWithGoogle } = useAuth();
   const {
     users,
@@ -45,6 +47,12 @@ export function PitchArena() {
   const [engineFilter, setEngineFilter] = useState('ALL');
   const [showPromoted, setShowPromoted] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (openNewParam && user && profile?.hasCompletedProfile) {
+      setModalOpen(true);
+    }
+  }, [openNewParam, user, profile?.hasCompletedProfile]);
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.uid, u])), [users]);
 
@@ -155,7 +163,7 @@ export function PitchArena() {
           ) : (
             <>
               <Lightbulb className="h-4 w-4" />
-              Zgłoś swój pomysł (60s)
+              Zgłoś pomysł
             </>
           )}
         </Button>

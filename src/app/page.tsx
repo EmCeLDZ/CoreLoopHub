@@ -408,9 +408,15 @@ export default function HomePage() {
                   </button>
                 </div>
               )}
-              <Link href="/projekty?tab=pitches">
+              <Link href="/projekty?tab=pitches&nowy=1">
                 <Button variant="primary" size="sm">
-                  Zgłoś pomysł / Giełda ({rankedVotingPitches.length})
+                  <Lightbulb className="h-4 w-4" />
+                  Zgłoś pomysł
+                </Button>
+              </Link>
+              <Link href="/projekty?tab=pitches">
+                <Button variant="outline" size="sm">
+                  Giełda ({rankedVotingPitches.length})
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
@@ -424,12 +430,12 @@ export default function HomePage() {
                   Giełda czeka na kolejne pomysły społeczności
                 </h3>
                 <p className="mt-1 text-sm text-slate-400">
-                  Masz pomysł na małą, grywalną pętlę 30 sekund? Wrzuć go do głosowania w 60 sekund.
+                  Masz pomysł na małą, grywalną pętlę? Wrzuć go do głosowania.
                 </p>
               </div>
-              <Link href="/projekty?tab=pitches">
+              <Link href="/projekty?tab=pitches&nowy=1">
                 <Button variant="outline" size="sm">
-                  Otwórz Giełdę Pomysłów
+                  Wrzuć do głosowania
                 </Button>
               </Link>
             </Card>

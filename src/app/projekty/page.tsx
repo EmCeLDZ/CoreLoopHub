@@ -49,6 +49,8 @@ function ProjektyContent() {
   useEffect(() => {
     if (tabParam === 'pitches') {
       setActiveTab('pitches');
+    } else if (tabParam === 'projects') {
+      setActiveTab('projects');
     }
   }, [tabParam]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>('ALL');

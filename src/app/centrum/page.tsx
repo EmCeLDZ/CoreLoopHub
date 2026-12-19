@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -39,6 +39,13 @@ function CentrumContent() {
     ['cockpit', 'mentoring', 'roster'].includes(initialTab) ? initialTab : 'cockpit'
   );
   const [inspectedUser, setInspectedUser] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab') as CentrumTab | null;
+    if (tab && ['cockpit', 'mentoring', 'roster'].includes(tab)) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
 
   const { user, profile, loading: authLoading, isDemoMode, signInWithGoogle } = useAuth();
   const {

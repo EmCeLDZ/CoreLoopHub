@@ -140,7 +140,7 @@ export function CreatePitchModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={initialPitch ? 'Edytuj swój pomysł' : 'Zgłoś pomysł na projekt (60s)'}
+      title={initialPitch ? 'Edytuj swój pomysł' : 'Zgłoś pomysł na projekt'}
       subtitle="Każdy twórca może mieć 1 aktywny pomysł w głosowaniu — dopracuj go tak, żeby ekipa chciała zagłosować!"
       maxWidth="xl"
     >
