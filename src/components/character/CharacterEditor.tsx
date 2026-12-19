@@ -31,7 +31,7 @@ interface CharacterEditorProps {
 const STAT_CONFIG: { key: keyof CharacterStats; label: string; hint: string }[] = [
   { key: 'tech', label: 'Technologia / Silnik & Kod', hint: 'UE5, Blueprints, C++, Unity, Git' },
   { key: 'art', label: 'Art & Wizualia (2D/3D/UI)', hint: 'Modele, tekstury, UI, animacje, VFX' },
-  { key: 'design', label: 'Game Design & Mechaniki', hint: 'Core loop, level design, balans' },
+  { key: 'design', label: 'Game Design & Mechaniki', hint: 'Core loop, level design, narrative, balans' },
   { key: 'audio', label: 'Audio & Klimat', hint: 'SFX, muzyka, FMOD, MetaSounds' },
   { key: 'communication', label: 'Komunikacja & Praca Zespołowa', hint: 'Feedback, pytania o blokery, zero ego' },
   { key: 'organization', label: 'Organizacja & Dowiezienie', hint: 'Atomowe zadania, dowożenie do końca' },

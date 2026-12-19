@@ -43,7 +43,7 @@ export function CreatePitchModal({
   const [neededRoles, setNeededRoles] = useState<GameRole[]>([
     'Programowanie — Unreal Engine (Blueprints / C++)',
     'Grafika 3D / Modele / Tekstury',
-    'Game Design / Level Design / Fabuła',
+    'Game Design / Level Design',
   ]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

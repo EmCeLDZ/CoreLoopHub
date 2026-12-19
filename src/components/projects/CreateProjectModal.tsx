@@ -33,7 +33,7 @@ export function CreateProjectModal({ open, onClose, onCreate }: CreateProjectMod
   );
   const [neededRoles, setNeededRoles] = useState<GameRole[]>([
     'Programowanie — Unreal Engine (Blueprints / C++)',
-    'Game Design / Level Design / Fabuła',
+    'Game Design / Level Design',
     'Grafika 3D / Modele / Tekstury',
   ]);
   const [submitting, setSubmitting] = useState(false);

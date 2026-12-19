@@ -24,9 +24,10 @@ import { slugify } from '@/lib/utils';
 import { notifyDiscordClient } from '@/lib/notifyClient';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import type {
-  Announcement,
-  AppRole,
+import {
+  normalizeGameRole,
+  type Announcement,
+  type AppRole,
   AssetItem,
   EventRsvp,
   GameRole,
@@ -189,7 +190,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       onSnapshot(
         fs.getCollectionRef('projects'),
         (snap) => {
-          setProjects(snap.docs.map((d) => d.data() as Project));
+          setProjects(
+            snap.docs.map((d) => {
+              const p = d.data() as Project;
+              return {
+                ...p,
+                neededRoles: (p.neededRoles ?? []).map(normalizeGameRole),
+              };
+            })
+          );
           markLoaded();
         },
         handleSnapError('projects')
@@ -197,7 +206,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       onSnapshot(
         fs.getCollectionRef('projectMembers'),
         (snap) => {
-          setProjectMembers(snap.docs.map((d) => d.data() as ProjectMember));
+          setProjectMembers(
+            snap.docs.map((d) => {
+              const m = d.data() as ProjectMember;
+              return { ...m, roleInProject: normalizeGameRole(m.roleInProject) };
+            })
+          );
           markLoaded();
         },
         handleSnapError('projectMembers')
@@ -205,7 +219,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       onSnapshot(
         fs.getCollectionRef('tasks'),
         (snap) => {
-          setTasks(snap.docs.map((d) => d.data() as TaskItem));
+          setTasks(
+            snap.docs.map((d) => {
+              const t = d.data() as TaskItem;
+              return { ...t, roleTag: normalizeGameRole(t.roleTag) };
+            })
+          );
           markLoaded();
         },
         handleSnapError('tasks')
@@ -241,7 +260,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       onSnapshot(
         fs.getCollectionRef('projectPitches'),
         (snap) => {
-          setProjectPitches(snap.docs.map((d) => d.data() as ProjectPitch));
+          setProjectPitches(
+            snap.docs.map((d) => {
+              const pitch = d.data() as ProjectPitch;
+              return {
+                ...pitch,
+                neededRoles: (pitch.neededRoles ?? []).map(normalizeGameRole),
+              };
+            })
+          );
         },
         handleSnapError('projectPitches')
       ),
@@ -259,7 +286,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         onSnapshot(
           fs.getCollectionRef('users'),
           (snap) => {
-            setUsers(snap.docs.map((d) => d.data() as UserProfile));
+            setUsers(
+              snap.docs.map((d) => {
+                const u = d.data() as UserProfile;
+                return {
+                  ...u,
+                  primaryRole: normalizeGameRole(u.primaryRole),
+                  secondaryRoles: (u.secondaryRoles ?? []).map(normalizeGameRole),
+                  mentorRoles: u.mentorRoles?.map(normalizeGameRole),
+                  wantedMentorRoles: u.wantedMentorRoles?.map(normalizeGameRole),
+                };
+              })
+            );
           },
           handleSnapError('users')
         ),

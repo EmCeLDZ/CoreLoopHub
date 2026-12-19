@@ -9,7 +9,8 @@ export const GAME_ROLES = [
   'Animacja',
   'VFX',
   'Audio / Dźwięk / Muzyka',
-  'Game Design / Level Design / Fabuła',
+  'Game Design / Level Design',
+  'Narrative Design / Fabuła / Lore',
   'QA / Testowanie / Feedback',
   'Organizacja / PM / Produkcja',
   'Inna / dopiero szukam ścieżki',
@@ -26,11 +27,22 @@ export const ROLE_SHORT_LABELS: Record<GameRole, string> = {
   'Animacja': 'Animacja',
   'VFX': 'VFX',
   'Audio / Dźwięk / Muzyka': 'Audio',
-  'Game Design / Level Design / Fabuła': 'Design / LD',
+  'Game Design / Level Design': 'Design / LD',
+  'Narrative Design / Fabuła / Lore': 'Narrative',
   'QA / Testowanie / Feedback': 'QA',
   'Organizacja / PM / Produkcja': 'PM / Org',
   'Inna / dopiero szukam ścieżki': 'Odkrywa ścieżkę',
 };
+
+export function normalizeGameRole(role: string): GameRole {
+  if (role === 'Game Design / Level Design / Fabuła') {
+    return 'Game Design / Level Design';
+  }
+  if ((GAME_ROLES as readonly string[]).includes(role)) {
+    return role as GameRole;
+  }
+  return 'Inna / dopiero szukam ścieżki';
+}
 
 export const EXPERIENCE_LEVELS = [
   'Nowicjusz',
@@ -80,6 +92,8 @@ export const SUGGESTED_SKILLS = [
   'Perforce',
   'Level Design',
   'Graybox',
+  'Narrative Design',
+  'Lore / Questy',
   'Optimization',
   'QA',
   'UI/UX',
@@ -103,6 +117,7 @@ export const PRESET_AVATARS: PresetAvatar[] = [
   { id: 'mesh', label: '3D Mesh', url: makeAvatarSvg('#0f241f', '#34d399', '3D') },
   { id: 'sfx', label: 'Audio Wave', url: makeAvatarSvg('#231810', '#fbbf24', 'FX') },
   { id: 'gd', label: 'Game Design', url: makeAvatarSvg('#1e152a', '#c084fc', 'GD') },
+  { id: 'nar', label: 'Narrative', url: makeAvatarSvg('#1f1628', '#e879f9', 'NR') },
   { id: 'qa', label: 'Bug Hunter', url: makeAvatarSvg('#261217', '#f87171', 'QA') },
 ];
 
@@ -354,7 +369,7 @@ export const ASSET_FOLDERS = [
   {
     id: '05_Design_Dokumenty',
     label: '05 • Design / Dokumenty',
-    description: 'GDD, mapki 2D, tabele balansu, schematy',
+    description: 'GDD, fabuła, questy, lore, mapki 2D, tabele balansu',
   },
   {
     id: '06_Buildy_Playtesty',
