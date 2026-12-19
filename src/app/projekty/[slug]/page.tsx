@@ -32,6 +32,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { JoinProjectModal } from '@/components/projects/JoinProjectModal';
 import { TaskBoard } from '@/components/projects/TaskBoard';
+import { ProjectCredits } from '@/components/projects/ProjectCredits';
 import { CharacterModal } from '@/components/character/CharacterModal';
 
 export default function ProjectDetailsPage() {
@@ -380,7 +381,10 @@ export default function ProjectDetailsPage() {
       </section>
 
       {/* Tablica Atomowych Zadań */}
-      <TaskBoard projectId={project.id} isProjectMember={Boolean(myMembership)} />
+      <TaskBoard project={project} isProjectMember={Boolean(myMembership)} />
+
+      {/* Automatyczne Credits */}
+      <ProjectCredits project={project} />
 
       {/* Strefa Techniczna i Zasoby */}
       <section>

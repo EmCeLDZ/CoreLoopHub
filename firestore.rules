@@ -64,10 +64,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 2. Projekty (publiczny odczyt na Landing Page; mutacje wyłącznie przez admina)
+    // 2. Projekty (publiczny odczyt; tworzenie/usuwanie admin, aktualizacja np. kolumn tablicy PM/admin)
     match /projects/{projectId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isPmOrAdmin();
     }
 
     // 3. Członkostwo w projektach (użytkownik dołącza / wypisuje własną postać; admin może zarządzać)
@@ -107,6 +108,11 @@ service cloud.firestore {
             request.resource.data.assigneeId == request.auth.uid
             || (request.resource.data.status == 'todo' && request.resource.data.assigneeId == null)
           )
+        )
+        // Dodawanie komentarzy w dzienniku zadania przez zalogowanych użytkowników
+        || (
+          isSignedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments'])
         );
     }
 

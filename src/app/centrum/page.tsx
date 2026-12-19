@@ -27,6 +27,7 @@ import { Card } from '@/components/ui/Card';
 import { CharacterModal } from '@/components/character/CharacterModal';
 import { MentoringBoard } from '@/components/centrum/MentoringBoard';
 import { LiveRosterMatrix } from '@/components/centrum/LiveRosterMatrix';
+import { OnboardingChecklist } from '@/components/centrum/OnboardingChecklist';
 
 type CentrumTab = 'cockpit' | 'mentoring' | 'roster';
 
@@ -168,6 +169,8 @@ function CentrumContent() {
           </Button>
         </Link>
       </div>
+
+      <OnboardingChecklist />
 
       <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-4">
         {tabs.map((tab) => {

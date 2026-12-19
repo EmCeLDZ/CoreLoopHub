@@ -1,4 +1,45 @@
 export const MAX_DIRECT_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB (resumable direct upload)
+export const DAILY_MAX_FILES_PER_USER = 30;
+export const DAILY_MAX_BYTES_PER_USER = 10 * 1024 * 1024 * 1024; // 10 GB / 24h
+
+interface UploadQuotaEntry {
+  timestamps: number[];
+  bytesLog: Array<{ ts: number; bytes: number }>;
+}
+
+const uploadQuotaMap = new Map<string, UploadQuotaEntry>();
+
+export function checkAndRecordDailyQuota(
+  uid: string,
+  fileSizeBytes: number
+): { allowed: boolean; error?: string } {
+  const now = Date.now();
+  const windowMs = 24 * 60 * 60 * 1000;
+  const entry = uploadQuotaMap.get(uid) ?? { timestamps: [], bytesLog: [] };
+
+  entry.timestamps = entry.timestamps.filter((ts) => now - ts < windowMs);
+  entry.bytesLog = entry.bytesLog.filter((item) => now - item.ts < windowMs);
+
+  const usedBytes = entry.bytesLog.reduce((sum, item) => sum + item.bytes, 0);
+
+  if (entry.timestamps.length >= DAILY_MAX_FILES_PER_USER) {
+    return {
+      allowed: false,
+      error: `Osiągnięto dzienny limit ${DAILY_MAX_FILES_PER_USER} plików na konto. Spróbuj ponownie jutro lub użyj trybu linku.`,
+    };
+  }
+  if (usedBytes + fileSizeBytes > DAILY_MAX_BYTES_PER_USER) {
+    return {
+      allowed: false,
+      error: 'Osiągnięto dzienny limit transferu (10 GB / 24h) na konto. Użyj trybu linku.',
+    };
+  }
+
+  entry.timestamps.push(now);
+  entry.bytesLog.push({ ts: now, bytes: fileSizeBytes });
+  uploadQuotaMap.set(uid, entry);
+  return { allowed: true };
+}
 
 export const ALLOWED_ASSET_EXTENSIONS = [
   '.png',

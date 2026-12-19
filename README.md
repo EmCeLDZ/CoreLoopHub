@@ -32,7 +32,16 @@ Bezpośredni upload plików z aplikacji działa po stronie serwera (`/api/drive/
    GOOGLE_DRIVE_REFRESH_TOKEN=...
    GOOGLE_DRIVE_ROOT_FOLDER_ID=...
    ```
-   *(Zabezpieczenia: weryfikacja tokenu Firebase Auth, allowlista bezpiecznych rozszerzeń gamedevowych bez `.exe`/skryptów, limit 25 MB na plik przez endpoint.)*
+   *(Zabezpieczenia: weryfikacja tokenu Firebase Auth, allowlista bezpiecznych rozszerzeń gamedevowych bez `.exe`/skryptów, direct resumable upload do 5 GB z dziennym limitem bezpieczeństwa 30 plików / 10 GB na użytkownika.)*
+
+---
+
+## Opcjonalne powiadomienia na Discorda (`DISCORD_WEBHOOK_URL`)
+
+Aby Hub automatycznie wysyłał krótkie karty o nowych assetach, ukończonych zadaniach, handoffach, ankietach i ogłoszeniach:
+1. Na wybranym kanale Discorda utwórz Webhook (*Edytuj kanał → Integracje → Webhooki → Nowy webhook*).
+2. Dodaj jego adres jako zmienną serwerową `DISCORD_WEBHOOK_URL` (lokalnie w `.env.local` lub w Firebase App Hosting Environment/Secrets).
+3. Gdy zmienna nie jest ustawiona, endpoint `/api/notify/discord` działa bezbłędnie jako no-op.
 
 ---
 

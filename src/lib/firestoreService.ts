@@ -1,4 +1,5 @@
 import {
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -29,6 +30,7 @@ import type {
   Project,
   Retrospective,
   RsvpStatus,
+  TaskComment,
   TaskItem,
   UserProfile,
 } from '@/types';
@@ -162,6 +164,39 @@ export async function completeTask(taskId: string, note?: string): Promise<void>
     lastUpdateAt: new Date().toISOString(),
     lastNote: note?.trim() || 'Zadanie ukończone!',
   });
+}
+
+export async function addTaskComment(
+  taskId: string,
+  comment: TaskComment,
+  isAssignee: boolean
+): Promise<void> {
+  const firestore = requireDb();
+  const patch: Record<string, unknown> = {
+    comments: arrayUnion(comment),
+  };
+  if (isAssignee) {
+    patch.lastUpdateAt = new Date().toISOString();
+    patch.lastNote = comment.text.slice(0, 200);
+  }
+  await updateDoc(doc(firestore, 'tasks', taskId), patch);
+}
+
+export async function moveTaskToStatus(
+  taskId: string,
+  status: string,
+  note?: string,
+  resetTimer = false
+): Promise<void> {
+  const firestore = requireDb();
+  const patch: Record<string, unknown> = { status };
+  if (resetTimer) {
+    patch.lastUpdateAt = new Date().toISOString();
+  }
+  if (note !== undefined && note.trim()) {
+    patch.lastNote = note.trim();
+  }
+  await updateDoc(doc(firestore, 'tasks', taskId), patch);
 }
 
 export async function createPoll(poll: Poll): Promise<void> {

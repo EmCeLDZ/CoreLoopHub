@@ -171,6 +171,29 @@ export interface ProjectLinks {
   driveUrl: string;
 }
 
+export type BoardColumnColor =
+  | 'sky'
+  | 'amber'
+  | 'emerald'
+  | 'purple'
+  | 'red'
+  | 'slate';
+
+export type BoardColumnKind = 'todo' | 'in_progress' | 'done';
+
+export interface BoardColumn {
+  id: string;
+  title: string;
+  color: BoardColumnColor;
+  kind: BoardColumnKind;
+}
+
+export const DEFAULT_BOARD_COLUMNS: BoardColumn[] = [
+  { id: 'todo', title: 'DO WZIĘCIA', color: 'sky', kind: 'todo' },
+  { id: 'in_progress', title: 'W TOKU', color: 'amber', kind: 'in_progress' },
+  { id: 'done', title: 'GOTOWE', color: 'emerald', kind: 'done' },
+];
+
 export interface Project {
   id: string;
   slug: string;
@@ -188,6 +211,7 @@ export interface Project {
   neededRoles: GameRole[];
   links: ProjectLinks;
   milestones: ProjectMilestone[];
+  boardColumns?: BoardColumn[];
   createdAt: string;
 }
 
@@ -200,7 +224,17 @@ export interface ProjectMember {
   joinedAt: string;
 }
 
-export type TaskStatus = 'todo' | 'in_progress' | 'done';
+export type TaskStatus = string;
+
+export type TaskPriority = 'low' | 'normal' | 'high' | 'critical';
+
+export interface TaskComment {
+  id: string;
+  authorId: string;
+  authorName: string;
+  text: string;
+  createdAt: string;
+}
 
 export interface TaskItem {
   id: string;
@@ -214,6 +248,10 @@ export interface TaskItem {
   claimedAt: string | null;
   lastUpdateAt: string | null;
   lastNote: string;
+  dueDate?: string | null;
+  priority?: TaskPriority;
+  prUrl?: string;
+  comments?: TaskComment[];
   createdBy: string;
   createdAt: string;
 }

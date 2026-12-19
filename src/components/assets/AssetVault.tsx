@@ -6,7 +6,9 @@ import {
   Box,
   CheckCircle2,
   CloudUpload,
+  Copy,
   ExternalLink,
+  Eye,
   FileAudio,
   FileText,
   Folder,
@@ -68,6 +70,7 @@ function getFolderIcon(folderId: AssetFolderId) {
 export function AssetVault() {
   const searchParams = useSearchParams();
   const initialProjectParam = searchParams.get('projekt') ?? '';
+  const initialTaskParam = searchParams.get('zadanie') ?? '';
 
   const { user, profile, loading: authLoading, isPmOrAdmin, isDemoMode, signInWithGoogle } =
     useAuth();
@@ -85,6 +88,8 @@ export function AssetVault() {
     totalBytes: number;
   } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [previewAsset, setPreviewAsset] = useState<AssetItem | null>(null);
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(initialProjectParam);
   const [selectedFolderId, setSelectedFolderId] = useState<'ALL' | AssetFolderId>('ALL');
@@ -126,6 +131,34 @@ export function AssetVault() {
       setSelectedProjectId(initialProjectParam || projects[0].id);
     }
   }, [projects, selectedProjectId, initialProjectParam]);
+
+  useEffect(() => {
+    if (initialTaskParam && projects.length > 0) {
+      const targetProj = initialProjectParam || projects[0].id;
+      setFormProjectId(targetProj);
+      setFormTaskId(initialTaskParam);
+      setFormFolderId('01_Concept_2D_UI');
+      setUploadMode(driveStatus.configured ? 'drive_upload' : 'external_link');
+      setUploadOpen(true);
+    }
+  }, [initialTaskParam, initialProjectParam, projects, driveStatus.configured]);
+
+  const canPreviewDriveAsset = (asset: AssetItem): boolean => {
+    if (!asset.driveFileId) return false;
+    const lower = asset.name.toLowerCase();
+    return /\.(png|jpe?g|webp|svg|gif|mp3|wav|ogg|flac|mp4|webm|pdf|txt|md)$/.test(
+      lower
+    );
+  };
+
+  const handleCopyAssetLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Skopiowano link do assetu', 'success');
+    } catch {
+      showToast('Nie udało się skopiować linku', 'error');
+    }
+  };
 
   const userMap = useMemo(() => new Map(users.map((u) => [u.uid, u])), [users]);
   const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
@@ -660,6 +693,29 @@ export function AssetVault() {
                         </Badge>
                       )}
 
+                      {canPreviewDriveAsset(asset) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setPreviewAsset(asset)}
+                          title="Szybki podgląd"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Podgląd
+                        </Button>
+                      )}
+
+                      {safeUrl && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleCopyAssetLink(safeUrl)}
+                          title="Kopiuj link"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+
                       {safeUrl && (
                         <a href={safeUrl} target="_blank" rel="noopener noreferrer">
                           <Button variant="outline" size="sm">
@@ -735,21 +791,57 @@ export function AssetVault() {
           {uploadMode === 'drive_upload' ? (
             <div className="space-y-3">
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Wybierz plik (Resumable Upload — max{' '}
+                Wybierz lub upuść plik (Resumable Upload — max{' '}
                 {Math.round(driveStatus.maxFileSizeMb / 1024)} GB)
               </label>
-              <input
-                type="file"
-                disabled={submitting}
-                onChange={(e) => {
-                  const chosen = e.target.files?.[0] ?? null;
-                  setFileObj(chosen);
-                  if (chosen && !formName) {
-                    setFormName(chosen.name);
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  const dropped = e.dataTransfer.files?.[0] ?? null;
+                  if (dropped) {
+                    setFileObj(dropped);
+                    if (!formName) setFormName(dropped.name);
                   }
                 }}
-                className="w-full rounded-lg border border-dashed border-slate-700 bg-[#0b0e14] p-4 text-xs text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700 disabled:opacity-50"
-              />
+                className={`rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
+                  isDragging
+                    ? 'border-[var(--cl-accent)] bg-[rgb(var(--cl-accent-rgb)/0.12)]'
+                    : 'border-slate-700 bg-[#0b0e14]'
+                }`}
+              >
+                <CloudUpload
+                  className="mx-auto mb-2 h-7 w-7"
+                  style={{ color: isDragging ? 'var(--cl-accent)' : '#64748b' }}
+                />
+                <p className="mb-3 text-xs text-slate-300">
+                  {fileObj ? (
+                    <>
+                      Wybrano: <strong className="text-white">{fileObj.name}</strong> (
+                      {formatBytesPL(fileObj.size)})
+                    </>
+                  ) : (
+                    'Przeciągnij i upuść plik tutaj albo kliknij poniżej'
+                  )}
+                </p>
+                <input
+                  type="file"
+                  disabled={submitting}
+                  onChange={(e) => {
+                    const chosen = e.target.files?.[0] ?? null;
+                    setFileObj(chosen);
+                    if (chosen && !formName) {
+                      setFormName(chosen.name);
+                    }
+                  }}
+                  className="w-full text-xs text-slate-400 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700 disabled:opacity-50"
+                />
+              </div>
               {uploadMode === 'drive_upload' && formProjectId && (
                 <p className="font-mono text-[11px] text-slate-400">
                   Ścieżka docelowa:{' '}
@@ -928,6 +1020,44 @@ export function AssetVault() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Modal szybkiego podglądu pliku z Dysku Google */}
+      <Modal
+        open={Boolean(previewAsset)}
+        onClose={() => setPreviewAsset(null)}
+        title={previewAsset?.name ?? 'Podgląd assetu'}
+        subtitle={
+          previewAsset
+            ? `${previewAsset.version} • ${previewAsset.status} • ${previewAsset.folderId}`
+            : undefined
+        }
+        maxWidth="2xl"
+      >
+        {previewAsset?.driveFileId && (
+          <div className="space-y-3">
+            <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0b0e14]">
+              <iframe
+                src={`https://drive.google.com/file/d/${encodeURIComponent(previewAsset.driveFileId)}/preview`}
+                className="h-[60vh] w-full border-0"
+                allow="autoplay"
+                title={previewAsset.name}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <a
+                href={sanitizeSafeUrl(previewAsset.fileUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Button variant="primary" size="sm">
+                  Otwórz w nowej karcie
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Button>
+              </a>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

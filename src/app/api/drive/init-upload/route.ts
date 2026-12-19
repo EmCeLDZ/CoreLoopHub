@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ASSET_FOLDERS } from '@/types';
 import {
   MAX_DIRECT_UPLOAD_BYTES,
+  checkAndRecordDailyQuota,
   ensureDriveSubfolder,
   ensureUserDriveSubfolder,
   getDriveAccessToken,
@@ -84,6 +85,11 @@ export async function POST(request: Request) {
         },
         { status: 413 }
       );
+    }
+
+    const quota = checkAndRecordDailyQuota(verifiedUser.uid, fileSize);
+    if (!quota.allowed) {
+      return NextResponse.json({ error: quota.error }, { status: 429 });
     }
 
     const cfg = getDriveConfig();

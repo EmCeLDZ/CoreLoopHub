@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import type { TaskItem } from '@/types';
+import { DEFAULT_BOARD_COLUMNS, type BoardColumn, type TaskItem } from '@/types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -48,8 +48,23 @@ export interface TaskBlockerState {
   level: 'ok' | 'warning_48h' | 'blocked_72h';
 }
 
-export function getTaskBlockerState(task: TaskItem): TaskBlockerState {
-  if (task.status !== 'in_progress') {
+export function getProjectColumns(project?: {
+  boardColumns?: BoardColumn[];
+}): BoardColumn[] {
+  if (project?.boardColumns && project.boardColumns.length > 0) {
+    return project.boardColumns;
+  }
+  return DEFAULT_BOARD_COLUMNS;
+}
+
+export function getTaskBlockerState(
+  task: TaskItem,
+  activeColumnIds?: Set<string>
+): TaskBlockerState {
+  const isActive = activeColumnIds
+    ? activeColumnIds.has(task.status)
+    : task.status === 'in_progress';
+  if (!isActive) {
     return { hoursSinceUpdate: 0, level: 'ok' };
   }
   const refDate = task.lastUpdateAt || task.claimedAt;
@@ -68,6 +83,32 @@ export function getTaskBlockerState(task: TaskItem): TaskBlockerState {
     return { hoursSinceUpdate, level: 'warning_48h' };
   }
   return { hoursSinceUpdate, level: 'ok' };
+}
+
+export interface DueDateState {
+  label: string;
+  level: 'none' | 'ok' | 'soon' | 'overdue';
+}
+
+export function getDueDateState(
+  dueDate?: string | null,
+  isDone = false
+): DueDateState {
+  if (!dueDate) return { label: '', level: 'none' };
+  const date = new Date(dueDate);
+  if (Number.isNaN(date.getTime())) return { label: '', level: 'none' };
+  const label = new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: 'short',
+  }).format(date);
+  if (isDone) return { label, level: 'ok' };
+
+  const endOfDueDay = new Date(date);
+  endOfDueDay.setHours(23, 59, 59, 999);
+  const diffMs = endOfDueDay.getTime() - Date.now();
+  if (diffMs < 0) return { label: `Po terminie (${label})`, level: 'overdue' };
+  if (diffMs <= 24 * 60 * 60 * 1000) return { label: `Pilne (${label})`, level: 'soon' };
+  return { label, level: 'ok' };
 }
 
 export function slugify(text: string): string {

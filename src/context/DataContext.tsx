@@ -18,6 +18,7 @@ import {
   SEED_USERS,
 } from '@/lib/seedData';
 import * as fs from '@/lib/firestoreService';
+import { notifyDiscordClient } from '@/lib/notifyClient';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import type {
@@ -34,6 +35,7 @@ import type {
   ProjectMember,
   Retrospective,
   RsvpStatus,
+  TaskComment,
   TaskItem,
   UserProfile,
 } from '@/types';
@@ -73,6 +75,17 @@ interface DataContextValue {
   reportTaskWork: (taskId: string, note: string) => Promise<boolean>;
   releaseTaskToPool: (taskId: string, reasonNote?: string) => Promise<boolean>;
   completeTaskItem: (taskId: string, note?: string) => Promise<boolean>;
+  postTaskComment: (
+    taskId: string,
+    comment: TaskComment,
+    isAssignee: boolean
+  ) => Promise<boolean>;
+  moveTaskStatus: (
+    taskId: string,
+    status: string,
+    note?: string,
+    resetTimer?: boolean
+  ) => Promise<boolean>;
   addPoll: (poll: Poll) => Promise<boolean>;
   voteInPoll: (pollId: string, userId: string, selectedOptionIds: string[]) => Promise<boolean>;
   toggleClosePoll: (pollId: string, isClosed: boolean) => Promise<boolean>;
@@ -374,24 +387,101 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [wrapWrite]
   );
 
+  const emitDiscord = useCallback(
+    async (
+      eventType:
+        | 'asset_added'
+        | 'task_claimed'
+        | 'task_released'
+        | 'task_completed'
+        | 'poll_created'
+        | 'event_created'
+        | 'announcement_created',
+      title: string,
+      description: string,
+      color: number
+    ) => {
+      if (!isFirebaseConfigured || !user) return;
+      const token = await user.getIdToken().catch(() => undefined);
+      void notifyDiscordClient(token, {
+        eventType,
+        title,
+        description,
+        color,
+      });
+    },
+    [user]
+  );
+
   const releaseTaskToPool = useCallback(
-    (taskId: string, reasonNote?: string) =>
-      wrapWrite(
+    async (taskId: string, reasonNote?: string) => {
+      const ok = await wrapWrite(
         () => fs.releaseTask(taskId, reasonNote),
         'Zadanie wróciło do puli DO WZIĘCIA'
+      );
+      if (ok) {
+        const t = tasks.find((x) => x.id === taskId);
+        void emitDiscord(
+          'task_released',
+          `Zadanie wróciło do puli: ${t?.title ?? taskId}`,
+          reasonNote || 'Gotowe do przejęcia przez kolejną osobę.',
+          0xfbbf24
+        );
+      }
+      return ok;
+    },
+    [wrapWrite, tasks, emitDiscord]
+  );
+
+  const completeTaskItem = useCallback(
+    async (taskId: string, note?: string) => {
+      const ok = await wrapWrite(
+        () => fs.completeTask(taskId, note),
+        'Zadanie oznaczone jako GOTOWE!'
+      );
+      if (ok) {
+        const t = tasks.find((x) => x.id === taskId);
+        void emitDiscord(
+          'task_completed',
+          `Ukończono zadanie: ${t?.title ?? taskId}`,
+          note || 'Zadanie zostało oznaczone jako gotowe.',
+          0x34d399
+        );
+      }
+      return ok;
+    },
+    [wrapWrite, tasks, emitDiscord]
+  );
+
+  const postTaskComment = useCallback(
+    (taskId: string, comment: TaskComment, isAssignee: boolean) =>
+      wrapWrite(
+        () => fs.addTaskComment(taskId, comment, isAssignee),
+        isAssignee
+          ? 'Dodano komentarz i zresetowano licznik 48–72h'
+          : 'Dodano komentarz do zadania'
       ),
     [wrapWrite]
   );
 
-  const completeTaskItem = useCallback(
-    (taskId: string, note?: string) =>
-      wrapWrite(() => fs.completeTask(taskId, note), 'Zadanie oznaczone jako GOTOWE!'),
+  const moveTaskStatus = useCallback(
+    (taskId: string, status: string, note?: string, resetTimer = false) =>
+      wrapWrite(
+        () => fs.moveTaskToStatus(taskId, status, note, resetTimer),
+        'Przeniesiono zadanie do nowej kolumny'
+      ),
     [wrapWrite]
   );
 
   const addPoll = useCallback(
-    (poll: Poll) => wrapWrite(() => fs.createPoll(poll), 'Utworzono nową ankietę'),
-    [wrapWrite]
+    async (poll: Poll) => {
+      const ok = await wrapWrite(() => fs.createPoll(poll), 'Utworzono nową ankietę');
+      if (ok) {
+        void emitDiscord('poll_created', `Nowa ankieta: ${poll.question}`, 'Zagłosuj w Hubie CoreLoop Project.', 0x38bdf8);
+      }
+      return ok;
+    },
+    [wrapWrite, emitDiscord]
   );
 
   const voteInPoll = useCallback(
@@ -415,8 +505,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addEvent = useCallback(
-    (event: HubEvent) => wrapWrite(() => fs.createEvent(event), 'Dodano nowe wydarzenie'),
-    [wrapWrite]
+    async (event: HubEvent) => {
+      const ok = await wrapWrite(() => fs.createEvent(event), 'Dodano nowe wydarzenie');
+      if (ok) {
+        void emitDiscord('event_created', `Nowe wydarzenie: ${event.title}`, `${event.type} • ${event.discordChannel}`, 0xa78bfa);
+      }
+      return ok;
+    },
+    [wrapWrite, emitDiscord]
   );
 
   const removeEvent = useCallback(
@@ -431,9 +527,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addAnnouncement = useCallback(
-    (ann: Announcement) =>
-      wrapWrite(() => fs.createAnnouncement(ann), 'Opublikowano ogłoszenie'),
-    [wrapWrite]
+    async (ann: Announcement) => {
+      const ok = await wrapWrite(() => fs.createAnnouncement(ann), 'Opublikowano ogłoszenie');
+      if (ok) {
+        void emitDiscord('announcement_created', `Ogłoszenie: ${ann.title}`, ann.content, 0xfbbf24);
+      }
+      return ok;
+    },
+    [wrapWrite, emitDiscord]
   );
 
   const editAnnouncement = useCallback(
@@ -481,9 +582,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addAsset = useCallback(
-    (asset: AssetItem) =>
-      wrapWrite(() => fs.createAsset(asset), `Dodano asset „${asset.name}”`),
-    [wrapWrite]
+    async (asset: AssetItem) => {
+      const ok = await wrapWrite(
+        () => fs.createAsset(asset),
+        `Dodano asset „${asset.name}”`
+      );
+      if (ok) {
+        void emitDiscord(
+          'asset_added',
+          `Nowy asset: ${asset.name} (${asset.version})`,
+          `Folder: ${asset.folderId} • Status: ${asset.status}`,
+          0x38bdf8
+        );
+      }
+      return ok;
+    },
+    [wrapWrite, emitDiscord]
   );
 
   const editAsset = useCallback(
@@ -583,6 +697,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         reportTaskWork,
         releaseTaskToPool,
         completeTaskItem,
+        postTaskComment,
+        moveTaskStatus,
         addPoll,
         voteInPoll,
         toggleClosePoll,
