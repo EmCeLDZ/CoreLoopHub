@@ -143,7 +143,9 @@ export interface UserProfile {
   timezone: string;
   isMentor: boolean;
   mentoringTopics: string;
+  mentorRoles?: GameRole[];
   needsMentor: boolean;
+  wantedMentorRoles?: GameRole[];
   availabilityStatus: AvailabilityStatus;
   appRole: AppRole;
   hasCompletedProfile: boolean;
@@ -397,6 +399,7 @@ export interface MentorshipPair {
   id: string;
   mentorId: string;
   menteeId: string;
+  mentorRole?: GameRole;
   projectId?: string;
   topic: string;
   status: MentorshipStatus;

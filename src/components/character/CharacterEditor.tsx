@@ -70,6 +70,26 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
     }));
   };
 
+  const toggleMentorRole = (role: GameRole) => {
+    setForm((prev) => {
+      const current = prev.mentorRoles ?? [];
+      const next = current.includes(role)
+        ? current.filter((r) => r !== role)
+        : [...current, role];
+      return { ...prev, mentorRoles: next };
+    });
+  };
+
+  const toggleWantedMentorRole = (role: GameRole) => {
+    setForm((prev) => {
+      const current = prev.wantedMentorRoles ?? [];
+      const next = current.includes(role)
+        ? current.filter((r) => r !== role)
+        : [...current, role];
+      return { ...prev, wantedMentorRoles: next };
+    });
+  };
+
   const addSkill = (raw: string) => {
     const clean = raw.trim();
     if (!clean) return;
@@ -548,12 +568,22 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
             </div>
           </div>
 
-          <div className="space-y-3 rounded-xl border border-slate-800 bg-[#0b0e14] p-4">
+          <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0b0e14] p-4">
             <label className="flex cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
                 checked={form.isMentor}
-                onChange={(e) => setForm({ ...form, isMentor: e.target.checked })}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setForm((prev) => ({
+                    ...prev,
+                    isMentor: checked,
+                    mentorRoles:
+                      checked && (!prev.mentorRoles || prev.mentorRoles.length === 0)
+                        ? [prev.primaryRole]
+                        : prev.mentorRoles,
+                  }));
+                }}
                 className="mt-0.5 h-4 w-4 accent-emerald-400"
               />
               <div>
@@ -561,22 +591,48 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
                   Chcę uczyć i brać pod skrzydła innych (Mentor)
                 </span>
                 <span className="block text-xs text-slate-400">
-                  Na karcie pojawi się zielona odznaka Mentora.
+                  Wybierz kategorie, w których możesz wspierać innych.
                 </span>
               </div>
             </label>
 
             {form.isMentor && (
-              <input
-                type="text"
-                value={form.mentoringTopics}
-                onChange={(e) => setForm({ ...form, mentoringTopics: e.target.value })}
-                placeholder="W jakich tematach możesz pomóc? (np. Blueprints, Git LFS, Blender UV)"
-                className="w-full rounded-lg border border-slate-700 bg-[#111622] px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
-              />
+              <div className="space-y-3 pl-7">
+                <div>
+                  <p className="mb-1.5 font-mono text-[11px] uppercase tracking-wider text-emerald-400/90">
+                    Kategorie, w których mentoruję:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {GAME_ROLES.map((role) => {
+                      const active = (form.mentorRoles ?? []).includes(role);
+                      return (
+                        <button
+                          key={role}
+                          type="button"
+                          onClick={() => toggleMentorRole(role)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${
+                            active
+                              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
+                              : 'border-slate-800 bg-[#111622] text-slate-400 hover:border-slate-700'
+                          }`}
+                        >
+                          {role}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={form.mentoringTopics}
+                  onChange={(e) => setForm({ ...form, mentoringTopics: e.target.value })}
+                  placeholder="Konkretne tematy (np. Blueprints, Git LFS, Blender UV, miks audio)"
+                  className="w-full rounded-lg border border-slate-700 bg-[#111622] px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
             )}
 
-            <label className="flex cursor-pointer items-start gap-3 pt-2">
+            <label className="flex cursor-pointer items-start gap-3 border-t border-slate-800/80 pt-3">
               <input
                 type="checkbox"
                 checked={form.needsMentor}
@@ -585,13 +641,40 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
               />
               <div>
                 <span className="block text-sm font-medium text-amber-300">
-                  Szukam mentora / potrzebuję spokojnego wdrożenia
+                  Szukam mentora w wybranej kategorii / potrzebuję wdrożenia
                 </span>
                 <span className="block text-xs text-slate-400">
-                  Inni członkowie będą wiedzieć, żeby pomóc Ci na starcie w CoreLoop.
+                  Możesz być mentorem w jednej dziedzinie i jednocześnie szukać wsparcia w innej.
                 </span>
               </div>
             </label>
+
+            {form.needsMentor && (
+              <div className="space-y-1.5 pl-7">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-amber-400/90">
+                  Kategorie, w których szukam mentora:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {GAME_ROLES.map((role) => {
+                    const active = (form.wantedMentorRoles ?? []).includes(role);
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => toggleWantedMentorRole(role)}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] transition-colors ${
+                          active
+                            ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+                            : 'border-slate-800 bg-[#111622] text-slate-400 hover:border-slate-700'
+                        }`}
+                      >
+                        {role}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </Card>
 

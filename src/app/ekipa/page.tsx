@@ -54,7 +54,11 @@ export default function EkipaPage() {
 
       if (roleFilter !== 'ALL') {
         const hasRole =
-          u.primaryRole === roleFilter || u.secondaryRoles.includes(roleFilter as never);
+          u.primaryRole === roleFilter ||
+          u.secondaryRoles.includes(roleFilter as never) ||
+          (mentorFilter === 'mentor' && u.mentorRoles?.includes(roleFilter as never)) ||
+          (mentorFilter === 'needs_mentor' &&
+            u.wantedMentorRoles?.includes(roleFilter as never));
         if (!hasRole) return false;
       }
 

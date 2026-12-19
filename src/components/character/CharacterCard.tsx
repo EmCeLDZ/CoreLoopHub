@@ -105,17 +105,23 @@ export function CharacterCard({
       </div>
 
       {(profile.isMentor || profile.needsMentor) && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {profile.isMentor && (
             <Badge variant="emerald">
               <GraduationCap className="h-3.5 w-3.5" />
               Mentor
+              {profile.mentorRoles && profile.mentorRoles.length > 0
+                ? `: ${profile.mentorRoles.map((r) => ROLE_SHORT_LABELS[r] ?? r).join(', ')}`
+                : ''}
             </Badge>
           )}
           {profile.needsMentor && (
             <Badge variant="amber">
               <HeartHandshake className="h-3.5 w-3.5" />
-              Szuka wdrożenia / Mentora
+              Szuka mentora
+              {profile.wantedMentorRoles && profile.wantedMentorRoles.length > 0
+                ? `: ${profile.wantedMentorRoles.map((r) => ROLE_SHORT_LABELS[r] ?? r).join(', ')}`
+                : ''}
             </Badge>
           )}
         </div>
