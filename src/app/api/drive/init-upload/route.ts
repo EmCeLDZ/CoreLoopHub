@@ -11,6 +11,7 @@ import {
   isAllowedAssetFilename,
   isDriveServerConfigured,
   sanitizeDriveSegment,
+  shareDriveFolderReadOnly,
   verifyFirebaseIdToken,
 } from '@/lib/googleDriveServer';
 
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
       projectSlug?: string;
       folderId?: string;
       uploaderName?: string;
+      packName?: string;
     };
 
     const fileName = String(body.fileName ?? '').trim();
@@ -55,6 +57,7 @@ export async function POST(request: Request) {
     const fileSize = Number(body.fileSize ?? 0);
     const projectSlug = String(body.projectSlug ?? 'ogolne');
     const folderId = String(body.folderId ?? '');
+    const rawPackName = String(body.packName ?? '').trim();
     const rawUploader = String(body.uploaderName ?? '').trim();
     const emailPrefix = verifiedUser.email.split('@')[0] ?? '';
     const uploaderFolder = sanitizeDriveSegment(
@@ -111,17 +114,31 @@ export async function POST(request: Request) {
       uploaderFolder
     );
 
+    let targetFolderId = userFolderId;
+    let packFolderUrl: string | undefined;
+    if (rawPackName) {
+      targetFolderId = await ensureDriveSubfolder(
+        accessToken,
+        userFolderId,
+        sanitizeDriveSegment(rawPackName)
+      );
+      packFolderUrl = await shareDriveFolderReadOnly(accessToken, targetFolderId);
+    }
+
     const origin = request.headers.get('origin');
     const uploadUrl = await initResumableDriveUpload({
       accessToken,
-      folderId: userFolderId,
+      folderId: targetFolderId,
       fileName,
       mimeType,
       fileSize,
       origin,
     });
 
-    return NextResponse.json({ uploadUrl });
+    return NextResponse.json({
+      uploadUrl,
+      ...(packFolderUrl ? { packFolderUrl } : {}),
+    });
   } catch (err) {
     console.error('Błąd inicjacji uploadu resumable:', err);
     return NextResponse.json(

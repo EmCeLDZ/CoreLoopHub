@@ -41,6 +41,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
+import { ModelPreview3D } from '@/components/assets/ModelPreview3D';
 
 interface DriveStatusResponse {
   configured: boolean;
@@ -86,6 +87,8 @@ export function AssetVault() {
     percent: number;
     uploadedBytes: number;
     totalBytes: number;
+    fileIndex: number;
+    totalFiles: number;
   } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -101,7 +104,7 @@ export function AssetVault() {
   const [uploadMode, setUploadMode] = useState<'drive_upload' | 'external_link'>(
     'external_link'
   );
-  const [fileObj, setFileObj] = useState<File | null>(null);
+  const [filesQueue, setFilesQueue] = useState<File[]>([]);
   const [formProjectId, setFormProjectId] = useState('');
   const [formFolderId, setFormFolderId] = useState<AssetFolderId>('01_Concept_2D_UI');
   const [formName, setFormName] = useState('');
@@ -143,12 +146,21 @@ export function AssetVault() {
     }
   }, [initialTaskParam, initialProjectParam, projects, driveStatus.configured]);
 
-  const canPreviewDriveAsset = (asset: AssetItem): boolean => {
-    if (!asset.driveFileId) return false;
+  const getAssetPreviewKind = (
+    asset: AssetItem
+  ): 'model3d' | 'image' | 'audio' | 'video' | 'doc' | null => {
+    if (!asset.driveFileId) return null;
     const lower = asset.name.toLowerCase();
-    return /\.(png|jpe?g|webp|svg|gif|mp3|wav|ogg|flac|mp4|webm|pdf|txt|md)$/.test(
-      lower
-    );
+    if (/\.(glb|gltf)$/.test(lower)) return 'model3d';
+    if (/\.(png|jpe?g|webp|svg|gif)$/.test(lower)) return 'image';
+    if (/\.(mp3|wav|ogg|flac)$/.test(lower)) return 'audio';
+    if (/\.(mp4|webm)$/.test(lower)) return 'video';
+    if (/\.(pdf|txt|md)$/.test(lower)) return 'doc';
+    return null;
+  };
+
+  const canPreviewDriveAsset = (asset: AssetItem): boolean => {
+    return getAssetPreviewKind(asset) !== null;
   };
 
   const handleCopyAssetLink = async (url: string) => {
@@ -201,10 +213,30 @@ export function AssetVault() {
     setFormTaskId('');
     setFormUrl('');
     setFormDesc('');
-    setFileObj(null);
+    setFilesQueue([]);
     setUploadError(null);
     setUploadMode(driveStatus.configured ? 'drive_upload' : 'external_link');
     setUploadOpen(true);
+  };
+
+  const handleSelectedFiles = (list: FileList | File[] | null) => {
+    if (!list) return;
+    const valid = Array.from(list).filter((f) => f.size > 0);
+    if (valid.length === 0) {
+      setUploadError('Wybrane pliki są puste (0 B).');
+      return;
+    }
+    setUploadError(null);
+    setFilesQueue(valid);
+    if (!formName.trim()) {
+      if (valid.length === 1) {
+        setFormName(valid[0].name);
+      } else {
+        const rel = (valid[0] as File & { webkitRelativePath?: string }).webkitRelativePath;
+        const folderBase = rel?.split('/')[0]?.trim();
+        setFormName(folderBase || `Paczka_${valid.length}_plikow`);
+      }
+    }
   };
 
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -228,21 +260,17 @@ export function AssetVault() {
       let storageSource: AssetItem['storageSource'] = 'external_link';
 
       if (uploadMode === 'drive_upload') {
-        if (!fileObj) {
-          setUploadError('Wybierz plik do wysłania.');
-          showToast('Wybierz plik do wysłania', 'warning');
+        if (filesQueue.length === 0) {
+          setUploadError('Wybierz plik lub folder do wysłania.');
+          showToast('Wybierz plik lub folder do wysłania', 'warning');
           setSubmitting(false);
           return;
         }
-        if (fileObj.size <= 0) {
-          setUploadError('Wybrany plik jest pusty (0 B). Wybierz plik z zawartością.');
-          showToast('Wybrany plik jest pusty (0 B)', 'warning');
-          setSubmitting(false);
-          return;
-        }
-        if (fileObj.size > driveStatus.maxFileSizeMb * 1024 * 1024) {
+        const maxBytes = driveStatus.maxFileSizeMb * 1024 * 1024;
+        const oversized = filesQueue.find((f) => f.size > maxBytes);
+        if (oversized) {
           showToast(
-            `Plik przekracza limit ${driveStatus.maxFileSizeMb} MB`,
+            `Plik ${oversized.name} przekracza limit ${driveStatus.maxFileSizeMb} MB`,
             'warning',
             'Większe paczki wrzuć ręcznie na Drive i wklej link.'
           );
@@ -256,96 +284,144 @@ export function AssetVault() {
         }
 
         const idToken = await user.getIdToken();
-
-        // 1. Inicjacja sesji Resumable Upload na serwerze (omija limit 32 MB Cloud Run!)
-        const initRes = await fetch('/api/drive/init-upload', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${idToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            fileName: fileObj.name,
-            mimeType: fileObj.type || 'application/octet-stream',
-            fileSize: fileObj.size,
-            projectSlug: targetProject.slug,
-            folderId: formFolderId,
-            uploaderName: profile?.displayName || user.displayName || '',
-          }),
-        });
-        const initData = await initRes.json();
-        if (!initRes.ok || !initData.uploadUrl) {
-          throw new Error(initData.error || 'Nie udało się rozpocząć sesji uploadu.');
-        }
-
-        // 2. Bezpośrednie wysyłanie w paczkach po 8 MB na Google Drive z paskiem postępu
+        const isPack = filesQueue.length > 1;
+        const packTitle = finalName || `Paczka_${filesQueue.length}_plikow`;
         const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB (wielokrotność 256 KiB)
-        const totalBytes = fileObj.size;
-        let offset = 0;
-        let driveUploadedId = '';
-        setUploadProgress({ percent: 0, uploadedBytes: 0, totalBytes });
 
-        while (offset < totalBytes) {
-          const end = Math.min(offset + CHUNK_SIZE, totalBytes);
-          const chunk = fileObj.slice(offset, end);
+        let totalPackBytes = 0;
+        let lastPackFolderUrl = '';
+        let singleDriveData: {
+          fileUrl: string;
+          driveFileId: string;
+          mimeType: string;
+          fileSizeBytes: number;
+          name: string;
+        } | null = null;
 
-          const chunkRes = await fetch(initData.uploadUrl, {
-            method: 'PUT',
+        for (let i = 0; i < filesQueue.length; i += 1) {
+          const currentFile = filesQueue[i];
+
+          // 1. Inicjacja sesji Resumable Upload na serwerze (omija limit 32 MB Cloud Run!)
+          const initRes = await fetch('/api/drive/init-upload', {
+            method: 'POST',
             headers: {
-              'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}`,
-              'Content-Type': fileObj.type || 'application/octet-stream',
+              Authorization: `Bearer ${idToken}`,
+              'Content-Type': 'application/json',
             },
-            body: chunk,
+            body: JSON.stringify({
+              fileName: currentFile.name,
+              mimeType: currentFile.type || 'application/octet-stream',
+              fileSize: currentFile.size,
+              projectSlug: targetProject.slug,
+              folderId: formFolderId,
+              uploaderName: profile?.displayName || user.displayName || '',
+              ...(isPack ? { packName: packTitle } : {}),
+            }),
+          });
+          const initData = await initRes.json();
+          if (!initRes.ok || !initData.uploadUrl) {
+            throw new Error(
+              initData.error || `Nie udało się rozpocząć sesji uploadu (${currentFile.name}).`
+            );
+          }
+          if (initData.packFolderUrl) {
+            lastPackFolderUrl = initData.packFolderUrl;
+          }
+
+          // 2. Bezpośrednie wysyłanie w paczkach po 8 MB na Google Drive z paskiem postępu
+          const totalBytes = currentFile.size;
+          let offset = 0;
+          let driveUploadedId = '';
+          setUploadProgress({
+            percent: 0,
+            uploadedBytes: 0,
+            totalBytes,
+            fileIndex: i + 1,
+            totalFiles: filesQueue.length,
           });
 
-          if (chunkRes.status === 308) {
-            offset = end;
-            setUploadProgress({
-              percent: Math.round((offset / totalBytes) * 100),
-              uploadedBytes: offset,
-              totalBytes,
+          while (offset < totalBytes) {
+            const end = Math.min(offset + CHUNK_SIZE, totalBytes);
+            const chunk = currentFile.slice(offset, end);
+
+            const chunkRes = await fetch(initData.uploadUrl, {
+              method: 'PUT',
+              headers: {
+                'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}`,
+                'Content-Type': currentFile.type || 'application/octet-stream',
+              },
+              body: chunk,
             });
-          } else if (chunkRes.ok) {
-            const doneJson = (await chunkRes.json()) as { id?: string };
-            driveUploadedId = doneJson.id ?? '';
-            offset = totalBytes;
-            setUploadProgress({
-              percent: 100,
-              uploadedBytes: totalBytes,
-              totalBytes,
-            });
-          } else {
-            const driveErr = await chunkRes.text().catch(() => '');
+
+            if (chunkRes.status === 308) {
+              offset = end;
+              setUploadProgress({
+                percent: Math.round((offset / totalBytes) * 100),
+                uploadedBytes: offset,
+                totalBytes,
+                fileIndex: i + 1,
+                totalFiles: filesQueue.length,
+              });
+            } else if (chunkRes.ok) {
+              const doneJson = (await chunkRes.json()) as { id?: string };
+              driveUploadedId = doneJson.id ?? '';
+              offset = totalBytes;
+              setUploadProgress({
+                percent: 100,
+                uploadedBytes: totalBytes,
+                totalBytes,
+                fileIndex: i + 1,
+                totalFiles: filesQueue.length,
+              });
+            } else {
+              const driveErr = await chunkRes.text().catch(() => '');
+              throw new Error(
+                `Błąd wysyłania fragmentu pliku ${currentFile.name} (HTTP ${chunkRes.status})${driveErr ? `: ${driveErr.slice(0, 160)}` : ''}`
+              );
+            }
+          }
+
+          if (!driveUploadedId) {
             throw new Error(
-              `Błąd wysyłania fragmentu pliku (HTTP ${chunkRes.status})${driveErr ? `: ${driveErr.slice(0, 160)}` : ''}`
+              `Google Drive nie zwrócił identyfikatora wysłanego pliku (${currentFile.name}).`
             );
+          }
+
+          // 3. Ustawienie uprawnienia tylko do odczytu po linku i pobranie metadanych
+          const finRes = await fetch('/api/drive/finalize-upload', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${idToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ driveFileId: driveUploadedId }),
+          });
+          const data = await finRes.json();
+          if (!finRes.ok) {
+            throw new Error(
+              data.error || `Błąd finalizacji pliku na Dysku Google (${currentFile.name}).`
+            );
+          }
+
+          totalPackBytes += currentFile.size;
+          if (!isPack) {
+            singleDriveData = data;
           }
         }
 
-        if (!driveUploadedId) {
-          throw new Error('Google Drive nie zwrócił identyfikatora wysłanego pliku.');
+        if (isPack) {
+          finalUrl = lastPackFolderUrl;
+          fileSizeBytes = totalPackBytes;
+          finalName = packTitle;
+          storageSource = 'google_drive';
+        } else if (singleDriveData) {
+          finalUrl = singleDriveData.fileUrl;
+          driveFileId = singleDriveData.driveFileId;
+          mimeType = singleDriveData.mimeType;
+          fileSizeBytes = singleDriveData.fileSizeBytes;
+          finalName = finalName || singleDriveData.name || filesQueue[0].name;
+          storageSource = 'google_drive';
         }
-
-        // 3. Ustawienie uprawnienia tylko do odczytu po linku i pobranie metadanych
-        const finRes = await fetch('/api/drive/finalize-upload', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${idToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ driveFileId: driveUploadedId }),
-        });
-        const data = await finRes.json();
-        if (!finRes.ok) {
-          throw new Error(data.error || 'Błąd finalizacji pliku na Dysku Google.');
-        }
-
-        finalUrl = data.fileUrl;
-        driveFileId = data.driveFileId;
-        mimeType = data.mimeType;
-        fileSizeBytes = data.fileSizeBytes;
-        finalName = finalName || data.name || fileObj.name;
-        storageSource = 'google_drive';
       } else {
         const safe = sanitizeSafeUrl(formUrl);
         if (!safe) {
@@ -791,8 +867,8 @@ export function AssetVault() {
           {uploadMode === 'drive_upload' ? (
             <div className="space-y-3">
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Wybierz lub upuść plik (Resumable Upload — max{' '}
-                {Math.round(driveStatus.maxFileSizeMb / 1024)} GB)
+                Wybierz pliki lub cały folder z teksturami (Resumable Upload — max{' '}
+                {Math.round(driveStatus.maxFileSizeMb / 1024)} GB / plik)
               </label>
               <div
                 onDragOver={(e) => {
@@ -803,11 +879,7 @@ export function AssetVault() {
                 onDrop={(e) => {
                   e.preventDefault();
                   setIsDragging(false);
-                  const dropped = e.dataTransfer.files?.[0] ?? null;
-                  if (dropped) {
-                    setFileObj(dropped);
-                    if (!formName) setFormName(dropped.name);
-                  }
+                  handleSelectedFiles(e.dataTransfer.files);
                 }}
                 className={`rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
                   isDragging
@@ -820,27 +892,50 @@ export function AssetVault() {
                   style={{ color: isDragging ? 'var(--cl-accent)' : '#64748b' }}
                 />
                 <p className="mb-3 text-xs text-slate-300">
-                  {fileObj ? (
+                  {filesQueue.length === 1 ? (
                     <>
-                      Wybrano: <strong className="text-white">{fileObj.name}</strong> (
-                      {formatBytesPL(fileObj.size)})
+                      Wybrano: <strong className="text-white">{filesQueue[0].name}</strong> (
+                      {formatBytesPL(filesQueue[0].size)})
+                    </>
+                  ) : filesQueue.length > 1 ? (
+                    <>
+                      Wybrano paczkę:{' '}
+                      <strong className="text-white">{filesQueue.length} plików</strong> (
+                      {formatBytesPL(
+                        filesQueue.reduce((acc, f) => acc + f.size, 0)
+                      )}
+                      )
                     </>
                   ) : (
-                    'Przeciągnij i upuść plik tutaj albo kliknij poniżej'
+                    'Przeciągnij i upuść pliki tutaj albo wybierz pliki / cały folder poniżej'
                   )}
                 </p>
-                <input
-                  type="file"
-                  disabled={submitting}
-                  onChange={(e) => {
-                    const chosen = e.target.files?.[0] ?? null;
-                    setFileObj(chosen);
-                    if (chosen && !formName) {
-                      setFormName(chosen.name);
-                    }
-                  }}
-                  className="w-full text-xs text-slate-400 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700 disabled:opacity-50"
-                />
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <label className="cursor-pointer rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
+                    Wybierz pliki
+                    <input
+                      type="file"
+                      multiple
+                      disabled={submitting}
+                      onChange={(e) => handleSelectedFiles(e.target.files)}
+                      className="hidden"
+                    />
+                  </label>
+                  <label className="cursor-pointer rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800">
+                    Wybierz cały folder
+                    <input
+                      type="file"
+                      multiple
+                      disabled={submitting}
+                      {...({
+                        webkitdirectory: '',
+                        directory: '',
+                      } as React.InputHTMLAttributes<HTMLInputElement>)}
+                      onChange={(e) => handleSelectedFiles(e.target.files)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
               {uploadMode === 'drive_upload' && formProjectId && (
                 <p className="font-mono text-[11px] text-slate-400">
@@ -848,6 +943,9 @@ export function AssetVault() {
                   <span style={{ color: 'var(--cl-accent)' }}>
                     {projectMap.get(formProjectId)?.slug ?? 'projekt'} / {formFolderId} /{' '}
                     {profile?.displayName || user?.displayName || 'autor'}
+                    {filesQueue.length > 1
+                      ? ` / ${formName.trim() || `Paczka_${filesQueue.length}_plikow`}`
+                      : ''}
                   </span>
                 </p>
               )}
@@ -855,7 +953,10 @@ export function AssetVault() {
                 <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#0b0e14] p-3">
                   <div className="flex items-center justify-between font-mono text-xs">
                     <span style={{ color: 'var(--cl-accent)' }}>
-                      Przesyłanie... {uploadProgress.percent}%
+                      {uploadProgress.totalFiles > 1
+                        ? `Plik ${uploadProgress.fileIndex}/${uploadProgress.totalFiles} • `
+                        : 'Przesyłanie... '}
+                      {uploadProgress.percent}%
                     </span>
                     <span className="text-slate-400">
                       {formatBytesPL(uploadProgress.uploadedBytes)} /{' '}
@@ -1034,30 +1135,57 @@ export function AssetVault() {
         }
         maxWidth="2xl"
       >
-        {previewAsset?.driveFileId && (
-          <div className="space-y-3">
-            <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0b0e14]">
-              <iframe
-                src={`https://drive.google.com/file/d/${encodeURIComponent(previewAsset.driveFileId)}/preview`}
-                className="h-[60vh] w-full border-0"
-                allow="autoplay"
-                title={previewAsset.name}
-              />
+        {previewAsset?.driveFileId && (() => {
+          const previewKind = getAssetPreviewKind(previewAsset);
+          const streamUrl = `/api/drive/stream/${encodeURIComponent(previewAsset.driveFileId)}`;
+          return (
+            <div className="space-y-3">
+              <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0b0e14]">
+                {previewKind === 'model3d' ? (
+                  <ModelPreview3D src={streamUrl} alt={previewAsset.name} />
+                ) : previewKind === 'image' ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={streamUrl}
+                    alt={previewAsset.name}
+                    className="mx-auto max-h-[65vh] w-full object-contain"
+                  />
+                ) : previewKind === 'audio' ? (
+                  <div className="flex flex-col items-center gap-4 p-8">
+                    <FileAudio className="h-12 w-12 text-slate-400" />
+                    <audio controls autoPlay src={streamUrl} className="w-full max-w-lg" />
+                  </div>
+                ) : previewKind === 'video' ? (
+                  <video
+                    controls
+                    autoPlay
+                    src={streamUrl}
+                    className="max-h-[65vh] w-full"
+                  />
+                ) : (
+                  <iframe
+                    src={`https://drive.google.com/file/d/${encodeURIComponent(previewAsset.driveFileId)}/preview`}
+                    className="h-[60vh] w-full border-0"
+                    allow="autoplay"
+                    title={previewAsset.name}
+                  />
+                )}
+              </div>
+              <div className="flex justify-end gap-2">
+                <a
+                  href={sanitizeSafeUrl(previewAsset.fileUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Button variant="primary" size="sm">
+                    Otwórz w nowej karcie
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Button>
+                </a>
+              </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <a
-                href={sanitizeSafeUrl(previewAsset.fileUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Button variant="primary" size="sm">
-                  Otwórz w nowej karcie
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Button>
-              </a>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
     </div>
   );

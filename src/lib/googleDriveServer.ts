@@ -68,6 +68,12 @@ export const ALLOWED_ASSET_EXTENSIONS = [
   '.webm',
   '.tga',
   '.exr',
+  '.hdr',
+  '.dds',
+  '.ktx2',
+  '.mtl',
+  '.usdz',
+  '.rar',
   '.unitypackage',
   '.uasset',
   '.tres',
@@ -412,6 +418,27 @@ export async function initResumableDriveUpload(params: {
     throw new Error('Brak nagłówka Location (uploadUrl) w odpowiedzi Google Drive.');
   }
   return uploadUrl;
+}
+
+export async function shareDriveFolderReadOnly(
+  accessToken: string,
+  folderId: string
+): Promise<string> {
+  await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}/permissions`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        role: 'reader',
+        type: 'anyone',
+      }),
+    }
+  );
+  return `https://drive.google.com/drive/folders/${folderId}`;
 }
 
 export async function finalizeDriveFilePermissions(
