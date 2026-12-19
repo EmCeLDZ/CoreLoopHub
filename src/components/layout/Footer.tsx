@@ -13,21 +13,27 @@ export function Footer() {
             <span>CoreLoop Project</span>
           </div>
           <p className="text-xs text-slate-500">
-            Kolaboracyjna inicjatywa gamedevowa • Krótkie cykle, małe gry, zero korpo-Scruma.
+            Otwarta inicjatywa gamedevowa • Krótkie cykle, atomowe zadania, realne buildy.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-5 text-xs">
-          <Link href="/projekty" className="hover:text-sky-300">
+          <Link href="/centrum" className="hover:text-[var(--cl-accent)]">
+            Centrum Operacyjne
+          </Link>
+          <Link href="/projekty" className="hover:text-[var(--cl-accent)]">
             Projekty
           </Link>
-          <Link href="/hub" className="hover:text-sky-300">
+          <Link href="/assety" className="hover:text-[var(--cl-accent)]">
+            Assety
+          </Link>
+          <Link href="/hub" className="hover:text-[var(--cl-accent)]">
             Hub & Ankiety
           </Link>
-          <Link href="/ekipa" className="hover:text-sky-300">
+          <Link href="/ekipa" className="hover:text-[var(--cl-accent)]">
             Ekipa
           </Link>
-          <Link href="/postac" className="hover:text-sky-300">
+          <Link href="/postac" className="hover:text-[var(--cl-accent)]">
             Moja Postać
           </Link>
           <a

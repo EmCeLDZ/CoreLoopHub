@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Filter, Search, Users } from 'lucide-react';
+import { Filter, LogIn, Search, ShieldCheck, Users } from 'lucide-react';
 import {
   AVAILABILITY_STATUSES,
   EXPERIENCE_LEVELS,
@@ -9,6 +9,7 @@ import {
   ROLE_SHORT_LABELS,
   type UserProfile,
 } from '@/types';
+import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +20,7 @@ import { CharacterCard } from '@/components/character/CharacterCard';
 import { CharacterModal } from '@/components/character/CharacterModal';
 
 export default function EkipaPage() {
+  const { user, loading: authLoading, isDemoMode, signInWithGoogle } = useAuth();
   const { users, projects, projectMembers, loading } = useData();
 
   const [search, setSearch] = useState('');
@@ -87,6 +89,36 @@ export default function EkipaPage() {
     setStatusFilter('ALL');
     setProjectFilter('ALL');
   };
+
+  if (!isDemoMode && !authLoading && !user) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
+        <Card className="space-y-4 py-12 text-center">
+          <div
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border"
+            style={{
+              borderColor: 'rgb(var(--cl-accent-rgb) / 0.4)',
+              backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.12)',
+              color: 'var(--cl-accent)',
+            }}
+          >
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-bold text-white">Katalog Ekipy dla zalogowanych</h1>
+          <p className="mx-auto max-w-md text-sm text-slate-400">
+            Ze względu na prywatność członków (dane kontaktowe i profile postaci) katalog zespołu
+            jest widoczny wyłącznie po zalogowaniu kontem Google.
+          </p>
+          <div className="pt-2">
+            <Button size="lg" onClick={signInWithGoogle}>
+              <LogIn className="h-4 w-4" />
+              Zaloguj przez Google
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">

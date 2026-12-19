@@ -21,8 +21,10 @@ import {
 import type {
   Announcement,
   AppRole,
+  AssetItem,
   GameRole,
   HubEvent,
+  MentorshipPair,
   Poll,
   Project,
   Retrospective,
@@ -247,6 +249,55 @@ export async function upsertRetrospective(retro: Retrospective): Promise<void> {
     },
     { merge: true }
   );
+}
+
+export async function upsertMentorship(pair: MentorshipPair): Promise<void> {
+  const firestore = requireDb();
+  await setDoc(
+    doc(firestore, 'mentorships', pair.id),
+    {
+      ...pair,
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
+export async function updateMentorship(
+  id: string,
+  patch: Partial<MentorshipPair>
+): Promise<void> {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, 'mentorships', id), {
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function deleteMentorship(id: string): Promise<void> {
+  const firestore = requireDb();
+  await deleteDoc(doc(firestore, 'mentorships', id));
+}
+
+export async function createAsset(asset: AssetItem): Promise<void> {
+  const firestore = requireDb();
+  await setDoc(doc(firestore, 'assets', asset.id), asset);
+}
+
+export async function updateAsset(
+  id: string,
+  patch: Partial<AssetItem>
+): Promise<void> {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, 'assets', id), {
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function deleteAsset(id: string): Promise<void> {
+  const firestore = requireDb();
+  await deleteDoc(doc(firestore, 'assets', id));
 }
 
 export async function seedCoreStarterData(

@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Cpu,
+  FolderArchive,
   FolderKanban,
   Home,
+  LayoutDashboard,
   LogIn,
   LogOut,
   Menu,
@@ -23,10 +25,12 @@ import { ThemeCustomizer } from '@/components/layout/ThemeCustomizer';
 
 const NAV_LINKS = [
   { href: '/', label: 'Start', icon: Home },
+  { href: '/centrum', label: 'Centrum', icon: LayoutDashboard },
   { href: '/projekty', label: 'Projekty', icon: FolderKanban },
-  { href: '/hub', label: 'Hub & Ankiety', icon: Vote },
+  { href: '/assety', label: 'Assety', icon: FolderArchive },
+  { href: '/hub', label: 'Hub', icon: Vote },
   { href: '/ekipa', label: 'Ekipa', icon: Users },
-  { href: '/postac', label: 'Moja Postać', icon: UserCircle2 },
+  { href: '/postac', label: 'Postać', icon: UserCircle2 },
 ];
 
 export function Navbar() {
@@ -63,12 +67,12 @@ export function Navbar() {
               className="block font-mono text-[10px] uppercase tracking-widest"
               style={{ color: 'var(--cl-accent)' }}
             >
-              Cykl #1 • UE5 Hub
+              Cykl #1 • Gamedev Hub
             </span>
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-0.5 xl:flex">
           {NAV_LINKS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -77,13 +81,13 @@ export function Navbar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+                  'flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-all whitespace-nowrap',
                   active
                     ? 'border border-[rgb(var(--cl-accent-rgb)/0.4)] bg-[rgb(var(--cl-accent-rgb)/0.15)] text-white shadow-sm'
                     : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent'
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
                 {item.label}
               </Link>
             );
@@ -104,7 +108,7 @@ export function Navbar() {
           )}
         </nav>
 
-        <div className="hidden items-center gap-2.5 lg:flex">
+        <div className="hidden items-center gap-2.5 xl:flex">
           <ThemeCustomizer />
           {loading ? (
             <div className="h-9 w-36 animate-pulse rounded-lg bg-slate-800" />
@@ -147,7 +151,7 @@ export function Navbar() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-2 xl:hidden">
           <ThemeCustomizer />
           <button
             type="button"
@@ -161,7 +165,7 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-slate-800 bg-[#0b0e14] px-4 pb-5 pt-3 lg:hidden">
+        <div className="border-t border-slate-800 bg-[var(--cl-bg-base)] px-4 pb-5 pt-3 xl:hidden">
           <div className="flex flex-col gap-1.5">
             {NAV_LINKS.map((item) => {
               const Icon = item.icon;

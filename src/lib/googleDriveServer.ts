@@ -1,0 +1,252 @@
+export const MAX_DIRECT_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
+
+export const ALLOWED_ASSET_EXTENSIONS = [
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.svg',
+  '.psd',
+  '.aseprite',
+  '.fbx',
+  '.obj',
+  '.glb',
+  '.gltf',
+  '.blend',
+  '.wav',
+  '.mp3',
+  '.ogg',
+  '.flac',
+  '.zip',
+  '.7z',
+  '.pdf',
+  '.txt',
+  '.md',
+  '.json',
+  '.mp4',
+  '.webm',
+  '.tga',
+  '.exr',
+  '.unitypackage',
+  '.uasset',
+  '.tres',
+  '.tscn',
+] as const;
+
+export function getDriveConfig() {
+  return {
+    clientId: process.env.GOOGLE_DRIVE_CLIENT_ID ?? '',
+    clientSecret: process.env.GOOGLE_DRIVE_CLIENT_SECRET ?? '',
+    refreshToken: process.env.GOOGLE_DRIVE_REFRESH_TOKEN ?? '',
+    rootFolderId: process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID ?? '',
+  };
+}
+
+export function isDriveServerConfigured(): boolean {
+  const cfg = getDriveConfig();
+  return Boolean(
+    cfg.clientId && cfg.clientSecret && cfg.refreshToken && cfg.rootFolderId
+  );
+}
+
+export function isAllowedAssetFilename(filename: string): boolean {
+  const lower = filename.toLowerCase().trim();
+  return ALLOWED_ASSET_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+export function sanitizeDriveSegment(name: string): string {
+  return (
+    name
+      .replace(/[^a-zA-Z0-9._\- ]+/g, '_')
+      .replace(/_+/g, '_')
+      .trim()
+      .slice(0, 80) || 'asset'
+  );
+}
+
+export async function verifyFirebaseIdToken(
+  idToken: string
+): Promise<{ uid: string; email: string } | null> {
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+  if (!apiKey || !idToken) return null;
+
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+      cache: 'no-store',
+    }
+  );
+  if (!res.ok) return null;
+
+  const data = (await res.json()) as {
+    users?: Array<{ localId?: string; email?: string }>;
+  };
+  const user = data.users?.[0];
+  if (!user?.localId) return null;
+  return { uid: user.localId, email: user.email ?? '' };
+}
+
+export async function getDriveAccessToken(): Promise<string> {
+  const cfg = getDriveConfig();
+  const body = new URLSearchParams({
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
+    refresh_token: cfg.refreshToken,
+    grant_type: 'refresh_token',
+  });
+
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Nie udało się odświeżyć tokenu Google Drive: ${errText}`);
+  }
+
+  const data = (await res.json()) as { access_token?: string };
+  if (!data.access_token) {
+    throw new Error('Brak access_token w odpowiedzi OAuth2 Google.');
+  }
+  return data.access_token;
+}
+
+export async function ensureDriveSubfolder(
+  accessToken: string,
+  parentId: string,
+  folderName: string
+): Promise<string> {
+  const safeName = sanitizeDriveSegment(folderName);
+  const query = `mimeType='application/vnd.google-apps.folder' and name='${safeName}' and '${parentId}' in parents and trashed=false`;
+
+  const searchRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name)&pageSize=1`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    }
+  );
+
+  if (searchRes.ok) {
+    const searchData = (await searchRes.json()) as {
+      files?: Array<{ id: string; name: string }>;
+    };
+    if (searchData.files?.[0]?.id) {
+      return searchData.files[0].id;
+    }
+  }
+
+  const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: safeName,
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: [parentId],
+    }),
+  });
+
+  if (!createRes.ok) {
+    const errText = await createRes.text();
+    throw new Error(`Nie udało się utworzyć folderu na Dysku Google: ${errText}`);
+  }
+
+  const created = (await createRes.json()) as { id: string };
+  return created.id;
+}
+
+export async function uploadBufferToDrive(params: {
+  accessToken: string;
+  folderId: string;
+  fileName: string;
+  mimeType: string;
+  buffer: Uint8Array;
+}): Promise<{
+  driveFileId: string;
+  fileUrl: string;
+  name: string;
+  mimeType: string;
+  fileSizeBytes: number;
+}> {
+  const { accessToken, folderId, fileName, mimeType, buffer } = params;
+  const safeFileName = sanitizeDriveSegment(fileName);
+  const boundary = `coreloop_boundary_${Date.now().toString(36)}`;
+
+  const metadata = JSON.stringify({
+    name: safeFileName,
+    parents: [folderId],
+  });
+
+  const encoder = new TextEncoder();
+  const part1 = encoder.encode(
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${mimeType || 'application/octet-stream'}\r\n\r\n`
+  );
+  const part3 = encoder.encode(`\r\n--${boundary}--`);
+
+  const multipartBody = new Uint8Array(
+    part1.byteLength + buffer.byteLength + part3.byteLength
+  );
+  multipartBody.set(part1, 0);
+  multipartBody.set(buffer, part1.byteLength);
+  multipartBody.set(part3, part1.byteLength + buffer.byteLength);
+
+  const uploadRes = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink,mimeType,size',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: multipartBody,
+    }
+  );
+
+  if (!uploadRes.ok) {
+    const errText = await uploadRes.text();
+    throw new Error(`Upload na Dysk Google nie powiódł się: ${errText}`);
+  }
+
+  const uploaded = (await uploadRes.json()) as {
+    id: string;
+    name: string;
+    webViewLink?: string;
+    mimeType?: string;
+    size?: string;
+  };
+
+  // Udostępnienie wyłącznie do odczytu po linku, aby członkowie zespołu mogli pobierać assety
+  await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(uploaded.id)}/permissions`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        role: 'reader',
+        type: 'anyone',
+      }),
+    }
+  );
+
+  return {
+    driveFileId: uploaded.id,
+    fileUrl:
+      uploaded.webViewLink ||
+      `https://drive.google.com/file/d/${uploaded.id}/view`,
+    name: uploaded.name || safeFileName,
+    mimeType: uploaded.mimeType || mimeType || 'application/octet-stream',
+    fileSizeBytes: uploaded.size ? Number(uploaded.size) : buffer.byteLength,
+  };
+}

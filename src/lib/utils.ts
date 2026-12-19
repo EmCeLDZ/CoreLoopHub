@@ -117,3 +117,15 @@ export function sanitizeSafeUrl(
     return undefined;
   }
 }
+
+export function formatBytesPL(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '—';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let idx = 0;
+  let value = bytes;
+  while (value >= 1024 && idx < units.length - 1) {
+    value /= 1024;
+    idx += 1;
+  }
+  return `${idx === 0 ? value : value.toFixed(1)} ${units[idx]}`;
+}

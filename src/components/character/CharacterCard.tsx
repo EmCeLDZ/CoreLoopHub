@@ -137,12 +137,15 @@ export function CharacterCard({
             <div key={item.key} className="rounded-lg border border-slate-800 bg-[#0b0e14]/60 px-2.5 py-1.5">
               <div className="flex justify-between font-mono text-[11px] text-slate-400">
                 <span>{item.label}</span>
-                <span className="text-sky-400">{profile.stats[item.key]}/10</span>
+                <span style={{ color: 'var(--cl-accent)' }}>{profile.stats[item.key]}/10</span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-800">
                 <div
-                  className="h-full rounded-full bg-sky-400"
-                  style={{ width: `${profile.stats[item.key] * 10}%` }}
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${profile.stats[item.key] * 10}%`,
+                    backgroundColor: 'var(--cl-accent)',
+                  }}
                 />
               </div>
             </div>

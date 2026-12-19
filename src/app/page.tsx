@@ -8,9 +8,11 @@ import {
   Box,
   Clock,
   ExternalLink,
+  FolderArchive,
   FolderKanban,
   Handshake,
   HeartOff,
+  LayoutDashboard,
   MessageSquareHeart,
   Scale,
   ShieldCheck,
@@ -28,7 +30,7 @@ const RULES = [
   {
     icon: Handshake,
     title: 'Brak oceny na starcie',
-    desc: 'Każdy przychodzi z własnej woli — niezależnie czy ma 10 lat doświadczenia, czy otwiera Unreal Engine pierwszy raz. Jeśli utkniesz, Twoim zadaniem jest głośno o tym powiedzieć, aż ktoś weźmie Cię pod skrzydła.',
+    desc: 'Każdy przychodzi z własnej woli — niezależnie czy ma 10 lat doświadczenia, czy otwiera swój pierwszy silnik gry. Jeśli utkniesz, Twoim zadaniem jest głośno o tym powiedzieć, aż ktoś weźmie Cię pod skrzydła.',
   },
   {
     icon: MessageSquareHeart,
@@ -52,7 +54,7 @@ const WORKFLOW_STEPS = [
     step: '01',
     icon: Box,
     title: 'Szkielet (Tydzień 1–2)',
-    desc: 'Budujemy grywalny 30-sekundowy core loop / graybox na szarych blokach lub darmowych assetach z Fab/Quixel. Najpierw sprawdzamy, czy gra w ogóle działa i daje frajdę.',
+    desc: 'Budujemy grywalny 30-sekundowy core loop / graybox na szarych blokach lub darmowych paczkach assetów. Najpierw sprawdzamy, czy gra w ogóle działa i daje frajdę.',
   },
   {
     step: '02',
@@ -71,7 +73,9 @@ const WORKFLOW_STEPS = [
 export default function HomePage() {
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
-  const { projects, projectMembers } = useData();
+  const { projects, projectMembers, tasks, users, mentorships } = useData();
+  const openTasksCount = tasks.filter((t) => t.status === 'todo').length;
+  const activeMentorships = mentorships.filter((m) => m.status === 'active').length;
 
   const handleCharacterCta = async () => {
     if (user) {
@@ -124,11 +128,11 @@ export default function HomePage() {
                     style={{ backgroundColor: 'var(--cl-accent)' }}
                   />
                 </span>
-                CYKL #1 • UNREAL ENGINE • PO GODZINACH
+                CYKL #1 • PO GODZINACH • KAŻDY SILNIK
               </Badge>
               <Badge variant="emerald" mono>
                 <Sparkles className="h-3.5 w-3.5" />
-                ZERO KORPO-SCRUMA • ZERO KICKSTARTERA
+                OPEN-SOURCE GAMEDEV • KRÓTKIE CYKLE
               </Badge>
             </div>
 
@@ -169,6 +173,72 @@ export default function HomePage() {
                   <ExternalLink className="h-4 w-4" />
                 </Button>
               </a>
+            </div>
+
+            {/* Pasek szybkiego dostępu i statystyk na żywo */}
+            <div className="grid gap-3 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+              <Link
+                href="/projekty"
+                className="nextgen-card nextgen-card-glow rounded-xl border border-slate-800/90 p-3.5"
+              >
+                <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  Aktywne projekty
+                </span>
+                <span
+                  className="mt-0.5 block font-mono text-2xl font-bold"
+                  style={{ color: 'var(--cl-accent)' }}
+                >
+                  {projects.length}
+                </span>
+              </Link>
+              <Link
+                href="/centrum"
+                className="nextgen-card nextgen-card-glow rounded-xl border border-slate-800/90 p-3.5"
+              >
+                <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  Wolne zadania 2–4h
+                </span>
+                <span className="mt-0.5 block font-mono text-2xl font-bold text-emerald-400">
+                  {openTasksCount}
+                </span>
+              </Link>
+              <Link
+                href="/centrum?tab=mentoring"
+                className="nextgen-card nextgen-card-glow rounded-xl border border-slate-800/90 p-3.5"
+              >
+                <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  Pary mentorskie
+                </span>
+                <span className="mt-0.5 block font-mono text-2xl font-bold text-amber-400">
+                  {activeMentorships}
+                </span>
+              </Link>
+              <Link
+                href="/assety"
+                className="nextgen-card nextgen-card-glow rounded-xl border border-slate-800/90 p-3.5"
+              >
+                <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                  Twórcy w ekipie
+                </span>
+                <span className="mt-0.5 block font-mono text-2xl font-bold text-white">
+                  {users.length || projectMembers.length}
+                </span>
+              </Link>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <Link href="/centrum">
+                <Button variant="ghost" size="sm">
+                  <LayoutDashboard className="h-4 w-4" />
+                  Centrum Operacyjne & Mentorstwo
+                </Button>
+              </Link>
+              <Link href="/assety">
+                <Button variant="ghost" size="sm">
+                  <FolderArchive className="h-4 w-4" />
+                  Centralny Magazyn Assetów
+                </Button>
+              </Link>
             </div>
           </div>
         </div>

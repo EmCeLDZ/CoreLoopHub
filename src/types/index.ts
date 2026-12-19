@@ -3,6 +3,7 @@ export const DISCORD_URL = 'https://discord.gg/5auKwqe5Yy';
 export const GAME_ROLES = [
   'Programowanie — Unreal Engine (Blueprints / C++)',
   'Programowanie — Unity (C#)',
+  'Programowanie — Godot (GDScript / C#)',
   'Grafika 2D / Concept Art / UI',
   'Grafika 3D / Modele / Tekstury',
   'Animacja',
@@ -19,6 +20,7 @@ export type GameRole = (typeof GAME_ROLES)[number];
 export const ROLE_SHORT_LABELS: Record<GameRole, string> = {
   'Programowanie — Unreal Engine (Blueprints / C++)': 'UE5 BP/C++',
   'Programowanie — Unity (C#)': 'Unity C#',
+  'Programowanie — Godot (GDScript / C#)': 'Godot',
   'Grafika 2D / Concept Art / UI': '2D / UI',
   'Grafika 3D / Modele / Tekstury': '3D / Modele',
   'Animacja': 'Animacja',
@@ -62,6 +64,8 @@ export const SUGGESTED_SKILLS = [
   'C++',
   'Unity',
   'C#',
+  'Godot',
+  'GDScript',
   'Blender',
   'Substance Painter',
   'ZBrush',
@@ -283,5 +287,81 @@ export interface Retrospective {
   cycleLabel: string;
   workedWell: string[];
   blockedUs: string[];
+  updatedAt: string;
+}
+
+export const ASSET_FOLDERS = [
+  {
+    id: '01_Concept_2D_UI',
+    label: '01 • Concept / 2D / UI',
+    description: 'Szkice, ikony, HUD, fonty, referencje',
+  },
+  {
+    id: '02_Modele_3D_Tekstury',
+    label: '02 • Modele 3D / Tekstury',
+    description: 'FBX, GLB, Blend, tekstury PBR, materiały',
+  },
+  {
+    id: '03_Animacje_VFX',
+    label: '03 • Animacje / VFX',
+    description: 'Rigi, klipy animacji, cząsteczki, shadery',
+  },
+  {
+    id: '04_Audio_Muzyka',
+    label: '04 • Audio / Muzyka',
+    description: 'SFX, ambienty, ścieżki WAV/OGG/MP3',
+  },
+  {
+    id: '05_Design_Dokumenty',
+    label: '05 • Design / Dokumenty',
+    description: 'GDD, mapki 2D, tabele balansu, schematy',
+  },
+  {
+    id: '06_Buildy_Playtesty',
+    label: '06 • Buildy / Playtesty',
+    description: 'Paczki testowe, wideo z playtestów, raporty QA',
+  },
+] as const;
+
+export type AssetFolderId = (typeof ASSET_FOLDERS)[number]['id'];
+
+export const ASSET_STATUSES = [
+  'WIP',
+  'Do przeglądu',
+  'Zatwierdzone',
+  'Archiwum',
+] as const;
+
+export type AssetStatus = (typeof ASSET_STATUSES)[number];
+
+export interface AssetItem {
+  id: string;
+  projectId: string;
+  folderId: AssetFolderId;
+  name: string;
+  description: string;
+  fileUrl: string;
+  driveFileId?: string;
+  mimeType?: string;
+  fileSizeBytes?: number;
+  version: string;
+  status: AssetStatus;
+  uploaderId: string;
+  taskId?: string;
+  storageSource: 'google_drive' | 'external_link';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MentorshipStatus = 'active' | 'completed';
+
+export interface MentorshipPair {
+  id: string;
+  mentorId: string;
+  menteeId: string;
+  projectId?: string;
+  topic: string;
+  status: MentorshipStatus;
+  createdAt: string;
   updatedAt: string;
 }

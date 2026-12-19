@@ -60,6 +60,8 @@ export function TaskBoard({ projectId, isProjectMember }: TaskBoardProps) {
   const [estimatedHours, setEstimatedHours] = useState('2–3h');
   const [progressTask, setProgressTask] = useState<TaskItem | null>(null);
   const [progressNote, setProgressNote] = useState('');
+  const [releaseTask, setReleaseTask] = useState<TaskItem | null>(null);
+  const [releaseNote, setReleaseNote] = useState('');
 
   const projectTasks = tasks.filter((t) => t.projectId === projectId);
   const userMap = new Map<string, UserProfile>(users.map((u) => [u.uid, u]));
@@ -95,6 +97,17 @@ export function TaskBoard({ projectId, isProjectMember }: TaskBoardProps) {
     await reportTaskWork(progressTask.id, progressNote);
     setProgressTask(null);
     setProgressNote('');
+  };
+
+  const handleSubmitRelease = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!releaseTask) return;
+    const note =
+      releaseNote.trim() ||
+      'Zwolnione dobrowolnie przez wykonawcę — gotowe do przejęcia.';
+    await releaseTaskToPool(releaseTask.id, `Handoff: ${note}`);
+    setReleaseTask(null);
+    setReleaseNote('');
   };
 
   return (
@@ -277,12 +290,10 @@ export function TaskBoard({ projectId, isProjectMember }: TaskBoardProps) {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() =>
-                                      releaseTaskToPool(
-                                        task.id,
-                                        'Zwolnione dobrowolnie przez wykonawcę.'
-                                      )
-                                    }
+                                    onClick={() => {
+                                      setReleaseTask(task);
+                                      setReleaseNote('');
+                                    }}
                                   >
                                     <RotateCcw className="h-3.5 w-3.5" />
                                     Zwolnij
@@ -425,6 +436,40 @@ export function TaskBoard({ projectId, isProjectMember }: TaskBoardProps) {
               Anuluj
             </Button>
             <Button type="submit">Zapisz postęp</Button>
+          </div>
+        </form>
+      </Modal>
+      {/* Modal zwolnienia zadania (Handoff dla następnej osoby) */}
+      <Modal
+        open={Boolean(releaseTask)}
+        onClose={() => setReleaseTask(null)}
+        title="Przekaż zadanie z powrotem do puli (Handoff)"
+        subtitle={releaseTask?.title}
+      >
+        <form onSubmit={handleSubmitRelease} className="space-y-4">
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Zero dramy przy oddawaniu zadania! Zostaw krótką notatkę, żeby kolejna osoba nie
+            musiała zaczynać od zera (np. co już jest gotowe i w jakim folderze leżą pliki).
+          </p>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-300">
+              Notatka przekazania (handoff)
+            </label>
+            <textarea
+              rows={3}
+              value={releaseNote}
+              onChange={(e) => setReleaseNote(e.target.value)}
+              placeholder="np. Bryła modelu wrzucona do Magazynu Assetów w folderze 02_Modele_3D_Tekstury, brakuje tylko UV."
+              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setReleaseTask(null)}>
+              Anuluj
+            </Button>
+            <Button type="submit" variant="primary">
+              Zwolnij do puli DO WZIĘCIA
+            </Button>
           </div>
         </form>
       </Modal>

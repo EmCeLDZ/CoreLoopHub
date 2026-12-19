@@ -385,30 +385,42 @@ export default function ProjectDetailsPage() {
       {/* Strefa Techniczna i Zasoby */}
       <section>
         <Card className="space-y-4 border-slate-800 bg-[#0d121c]">
-          <div className="flex items-center gap-2">
-            <FolderGit2 className="h-5 w-5 text-sky-400" />
-            <h2 className="text-lg font-bold text-white">Strefa Techniczna i Zasoby UE5</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <FolderGit2 className="h-5 w-5" style={{ color: 'var(--cl-accent)' }} />
+              <h2 className="text-lg font-bold text-white">Strefa Techniczna i Zasoby Projektu</h2>
+            </div>
+            <Link href={`/assety?projekt=${project.id}`}>
+              <Button variant="primary" size="sm">
+                Otwórz Magazyn Assetów tego projektu
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0b0e14] p-4 text-xs text-slate-300 leading-relaxed">
-              <p className="font-mono font-bold text-sky-400">
+              <p className="font-mono font-bold" style={{ color: 'var(--cl-accent)' }}>
                 HIGIENA REPOZYTORIUM (GIT + LFS)
               </p>
               <p>{project.links.repoInfo}</p>
               <ul className="list-disc space-y-1 pl-4 text-slate-400">
                 <li>
                   <strong>Branch Protection:</strong> brak bezpośredniego pusha na{' '}
-                  <code className="text-sky-300">main</code> — pracujemy na krótkich gałęziach
-                  zadaniowych.
+                  <code style={{ color: 'var(--cl-accent)' }}>main</code> — pracujemy na krótkich
+                  gałęziach zadaniowych.
                 </li>
                 <li>
-                  <strong>One File Per Actor (OFPA):</strong> włączone na poziomach, aby dwóch
-                  level designerów nie blokowało sobie mapy.
+                  <strong>Małe PR-y i brak ciężkich plików WIP:</strong> surowe `.blend`, `.psd`,
+                  `.wav` i paczki testowe wrzucaj do naszego{' '}
+                  <Link href={`/assety?projekt=${project.id}`} className="underline">
+                    Magazynu Assetów
+                  </Link>
+                  .
                 </li>
                 <li>
-                  <strong>Content/WIP/&lt;twoj_nick&gt;/:</strong> swoje robocze testy trzymaj w
-                  osobnym folderze przed wpięciem do głównego buildu.
+                  <strong>Osobny folder roboczy:</strong> trzymaj testy w swoim katalogu WIP przed
+                  wpięciem do głównego buildu.
                 </li>
               </ul>
             </div>
@@ -416,31 +428,27 @@ export default function ProjectDetailsPage() {
             <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800 bg-[#0b0e14] p-4 text-xs text-slate-300">
               <div className="space-y-2">
                 <p className="font-mono font-bold text-emerald-400">
-                  ART SANDBOX / WEEKLY BUILD (.EXE)
+                  ART SANDBOX / WEEKLY BUILD
                 </p>
                 <p className="text-slate-400 leading-relaxed">
-                  Graficy, dźwiękowcy i testerzy nie muszą kompilować projektu C++, żeby zobaczyć
-                  postępy — co tydzień wrzucamy spakowany build testowy i foldery referencyjne.
+                  Graficy, dźwiękowcy i testerzy nie muszą kompilować silnika, żeby zobaczyć postępy
+                  — co tydzień wrzucamy spakowany build testowy i foldery referencyjne do Magazynu.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <a
-                  href={project.links.sandboxUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href={`/assety?projekt=${project.id}`}>
                   <Button variant="outline" size="sm">
-                    Art Sandbox / Drive
+                    Magazyn Assetów (Drive)
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Button>
-                </a>
+                </Link>
                 <a
                   href={project.links.buildUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   <Button variant="secondary" size="sm">
-                    Weekly Build (.exe)
+                    Weekly Build
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Button>
                 </a>

@@ -7,12 +7,32 @@ Stworzony pod pracę po godzinach i w weekendy w Unreal Engine — małe gry, at
 
 ## Funkcjonalności
 
-- **Landing Page (`/`):** manifest zasad CoreLoop Project, schemat Workflow v1.0 oraz podgląd 3 startowych koncepcji Cyklu #1.
-- **Kreator i Karta Postaci RPG (`/postac`):** logowanie Google, wybór klasy głównej i pobocznych, 6 statystyk RPG na wykresie radarowym (`recharts`), drzewko skilli, dostępność godzinowa i tryb Mentora / Wdrożenia.
-- **Katalog Ekipy (`/ekipa`):** Pasek Balansu Ekipy z zaznaczeniem luk w rolach, zaawansowane filtrowanie oraz modalne Karty Postaci.
-- **Tablica Projektów (`/projekty`) i Strona Projektu (`/projekty/[slug]`):** 3 pre-seedowane projekty (*Schron / Brama*, *Ostatnia Wieża*, *Strefa 0*), zapisywanie się rolą, wizualizacja 30-sekundowego Core Loopu, Team Slots, Tablica Atomowych Zadań (`DO WZIĘCIA`, `W TOKU`, `GOTOWE`) z alertami Anti-Blocker 48h/72h i akcją `Force Unlock` dla admina.
+- **Landing Page (`/`):** manifest zasad CoreLoop Project (niezależny od silnika), pasek statystyk na żywo, schemat Workflow v1.0 oraz podgląd 3 startowych koncepcji Cyklu #1.
+- **Centrum Operacyjne (`/centrum`):** codzienny pulpit pracy — Twoje zadania W TOKU, szybki pull dopasowanych zadań 2–4h, **Mapa Mentorstwa** (kto do kogo jest przypisany + oczekujący na parę) oraz macierz **Kto co teraz robi**.
+- **Centralny Magazyn Assetów (`/assety`):** hierarchia 6 katalogów per projekt (`01_Concept_2D_UI` .. `06_Buildy_Playtesty`), wersjonowanie, statusy (`WIP` → `Do przeglądu` → `Zatwierdzone`), dodawanie linków oraz bezpieczny serwerowy upload na **1 TB Google Drive**.
+- **Kreator i Karta Postaci RPG (`/postac`):** logowanie Google, wybór klasy głównej i pobocznych (w tym UE5, Unity, Godot), 6 statystyk RPG na wykresie radarowym (`recharts`), drzewko skilli, dostępność godzinowa i tryb Mentora / Wdrożenia.
+- **Katalog Ekipy (`/ekipa`):** Pasek Balansu Ekipy z zaznaczeniem luk w rolach, zaawansowane filtrowanie oraz modalne Karty Postaci (widoczne dla zalogowanych członków).
+- **Tablica Projektów (`/projekty`) i Strona Projektu (`/projekty/[slug]`):** 3 projekty startowe (*Schron / Brama*, *Ostatnia Wieża*, *Strefa 0*), zapisywanie się rolą, wizualizacja 30-sekundowego Core Loopu, Team Slots, Tablica Atomowych Zadań (`DO WZIĘCIA`, `W TOKU`, `GOTOWE`) z alertami Anti-Blocker 48h/72h, handoffem przy zwalnianiu i akcją `Force Unlock` dla admina.
 - **Centralny Hub (`/hub`):** ankiety w czasie rzeczywistym, wydarzenia z RSVP, przypięte ogłoszenia oraz sekcja Ewolucji Workflow (v1.0 → v2.0).
-- **Panel Admina (`/admin`):** zarządzanie rolami (`member` / `pm` / `admin`), lista zadań zagrożonych blokadą oraz seedowanie bazy Firestore.
+- **Panel Admina (`/admin`):** zarządzanie rolami (`member` / `pm` / `admin`), lista zadań zagrożonych blokadą oraz seedowanie danych startowych.
+
+---
+
+## Integracja 1 TB Google Drive dla Magazynu Assetów (`/assety`)
+
+Bezpośredni upload plików z aplikacji działa po stronie serwera (`/api/drive/upload`) i używa zakresu OAuth `https://www.googleapis.com/auth/drive.file`, dzięki czemu aplikacja ma dostęp **wyłącznie** do plików, które sama utworzy wewnątrz wskazanego folderu `GOOGLE_DRIVE_ROOT_FOLDER_ID`.
+
+1. Na Dysku Google (`michal.cias92@gmail.com`) utwórz folder główny np. `CoreLoop_Assets` i skopiuj jego ID z paska adresu (ciąg po `/folders/`).
+2. W Google Cloud Console włącz **Google Drive API**.
+3. Utwórz **OAuth 2.0 Client ID (Web application)** i wygeneruj `refresh_token` ze scope `https://www.googleapis.com/auth/drive.file`.
+4. Dodaj 4 zmienne jako **Secrets** w Firebase App Hosting (lub w `.env.local` lokalnie — nigdy nie commituj ich do repozytorium!):
+   ```env
+   GOOGLE_DRIVE_CLIENT_ID=...
+   GOOGLE_DRIVE_CLIENT_SECRET=...
+   GOOGLE_DRIVE_REFRESH_TOKEN=...
+   GOOGLE_DRIVE_ROOT_FOLDER_ID=...
+   ```
+   *(Zabezpieczenia: weryfikacja tokenu Firebase Auth, allowlista bezpiecznych rozszerzeń gamedevowych bez `.exe`/skryptów, limit 25 MB na plik przez endpoint.)*
 
 ---
 

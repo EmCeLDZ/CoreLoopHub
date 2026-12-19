@@ -1,0 +1,874 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import {
+  Box,
+  CheckCircle2,
+  CloudUpload,
+  ExternalLink,
+  FileAudio,
+  FileText,
+  Folder,
+  FolderOpen,
+  HardDrive,
+  Image as ImageIcon,
+  Link2,
+  LogIn,
+  Package,
+  Plus,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import {
+  ASSET_FOLDERS,
+  ASSET_STATUSES,
+  type AssetFolderId,
+  type AssetItem,
+  type AssetStatus,
+} from '@/types';
+import { formatBytesPL, formatDateTimePL, sanitizeSafeUrl } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
+import { useData } from '@/context/DataContext';
+import { useToast } from '@/context/ToastContext';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
+
+interface DriveStatusResponse {
+  configured: boolean;
+  maxFileSizeMb: number;
+  allowedExtensions: string[];
+}
+
+function getFolderIcon(folderId: AssetFolderId) {
+  switch (folderId) {
+    case '01_Concept_2D_UI':
+      return ImageIcon;
+    case '02_Modele_3D_Tekstury':
+      return Box;
+    case '03_Animacje_VFX':
+      return Sparkles;
+    case '04_Audio_Muzyka':
+      return FileAudio;
+    case '05_Design_Dokumenty':
+      return FileText;
+    case '06_Buildy_Playtesty':
+      return Package;
+    default:
+      return Folder;
+  }
+}
+
+export function AssetVault() {
+  const searchParams = useSearchParams();
+  const initialProjectParam = searchParams.get('projekt') ?? '';
+
+  const { user, loading: authLoading, isPmOrAdmin, isDemoMode, signInWithGoogle } =
+    useAuth();
+  const { projects, tasks, users, assets, addAsset, editAsset, removeAsset } = useData();
+  const { showToast } = useToast();
+
+  const [driveStatus, setDriveStatus] = useState<DriveStatusResponse>({
+    configured: false,
+    maxFileSizeMb: 25,
+    allowedExtensions: [],
+  });
+  const [setupOpen, setSetupOpen] = useState(false);
+
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(initialProjectParam);
+  const [selectedFolderId, setSelectedFolderId] = useState<'ALL' | AssetFolderId>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | AssetStatus>('ALL');
+  const [search, setSearch] = useState('');
+
+  // Modal dodawania assetu
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadMode, setUploadMode] = useState<'drive_upload' | 'external_link'>(
+    'external_link'
+  );
+  const [fileObj, setFileObj] = useState<File | null>(null);
+  const [formProjectId, setFormProjectId] = useState('');
+  const [formFolderId, setFormFolderId] = useState<AssetFolderId>('01_Concept_2D_UI');
+  const [formName, setFormName] = useState('');
+  const [formVersion, setFormVersion] = useState('v1.0');
+  const [formStatus, setFormStatus] = useState<AssetStatus>('WIP');
+  const [formTaskId, setFormTaskId] = useState('');
+  const [formUrl, setFormUrl] = useState('');
+  const [formDesc, setFormDesc] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/drive/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: DriveStatusResponse | null) => {
+        if (data) {
+          setDriveStatus(data);
+          setUploadMode(data.configured ? 'drive_upload' : 'external_link');
+        }
+      })
+      .catch(() => {
+        // leave default unconfigured state
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!selectedProjectId && projects.length > 0) {
+      setSelectedProjectId(initialProjectParam || projects[0].id);
+    }
+  }, [projects, selectedProjectId, initialProjectParam]);
+
+  const userMap = useMemo(() => new Map(users.map((u) => [u.uid, u])), [users]);
+  const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+
+  const projectAssets = useMemo(
+    () =>
+      selectedProjectId
+        ? assets.filter((a) => a.projectId === selectedProjectId)
+        : assets,
+    [assets, selectedProjectId]
+  );
+
+  const visibleAssets = useMemo(() => {
+    return projectAssets
+      .filter((a) => {
+        if (selectedFolderId !== 'ALL' && a.folderId !== selectedFolderId) return false;
+        if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          const ok =
+            a.name.toLowerCase().includes(q) ||
+            a.description.toLowerCase().includes(q) ||
+            a.version.toLowerCase().includes(q);
+          if (!ok) return false;
+        }
+        return true;
+      })
+      .sort(
+        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+      );
+  }, [projectAssets, selectedFolderId, statusFilter, search]);
+
+  const openAddModal = () => {
+    setFormProjectId(selectedProjectId || projects[0]?.id || '');
+    setFormFolderId(selectedFolderId === 'ALL' ? '01_Concept_2D_UI' : selectedFolderId);
+    setFormName('');
+    setFormVersion('v1.0');
+    setFormStatus('WIP');
+    setFormTaskId('');
+    setFormUrl('');
+    setFormDesc('');
+    setFileObj(null);
+    setUploadMode(driveStatus.configured ? 'drive_upload' : 'external_link');
+    setUploadOpen(true);
+  };
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user && !isDemoMode) return;
+
+    const targetProject = projectMap.get(formProjectId);
+    if (!targetProject) {
+      showToast('Wybierz projekt docelowy', 'warning');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      let finalUrl = '';
+      let driveFileId: string | undefined;
+      let mimeType: string | undefined;
+      let fileSizeBytes: number | undefined;
+      let finalName = formName.trim();
+      let storageSource: AssetItem['storageSource'] = 'external_link';
+
+      if (uploadMode === 'drive_upload') {
+        if (!fileObj) {
+          showToast('Wybierz plik do wysłania na Dysk Google', 'warning');
+          setSubmitting(false);
+          return;
+        }
+        if (fileObj.size > driveStatus.maxFileSizeMb * 1024 * 1024) {
+          showToast(
+            `Plik przekracza limit ${driveStatus.maxFileSizeMb} MB`,
+            'warning',
+            'Większe paczki wrzuć ręcznie na Drive i wklej link.'
+          );
+          setSubmitting(false);
+          return;
+        }
+        if (!user) {
+          showToast('Zaloguj się przez Google, aby wysyłać pliki', 'warning');
+          setSubmitting(false);
+          return;
+        }
+
+        const idToken = await user.getIdToken();
+        const fd = new FormData();
+        fd.append('file', fileObj);
+        fd.append('projectSlug', targetProject.slug);
+        fd.append('folderId', formFolderId);
+
+        const res = await fetch('/api/drive/upload', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${idToken}` },
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Błąd uploadu na Dysk Google.');
+        }
+
+        finalUrl = data.fileUrl;
+        driveFileId = data.driveFileId;
+        mimeType = data.mimeType;
+        fileSizeBytes = data.fileSizeBytes;
+        finalName = finalName || data.name || fileObj.name;
+        storageSource = 'google_drive';
+      } else {
+        const safe = sanitizeSafeUrl(formUrl);
+        if (!safe) {
+          showToast('Podaj poprawny link zaczynający się od https://', 'warning');
+          setSubmitting(false);
+          return;
+        }
+        finalUrl = safe;
+        if (!finalName) {
+          showToast('Podaj nazwę assetu', 'warning');
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const assetPayload: AssetItem = {
+        id: `asset-${Date.now().toString(36)}`,
+        projectId: formProjectId,
+        folderId: formFolderId,
+        name: finalName,
+        description: formDesc.trim(),
+        fileUrl: finalUrl,
+        ...(driveFileId ? { driveFileId } : {}),
+        ...(mimeType ? { mimeType } : {}),
+        ...(fileSizeBytes ? { fileSizeBytes } : {}),
+        version: formVersion.trim() || 'v1.0',
+        status: formStatus,
+        uploaderId: user?.uid || 'demo-emce',
+        ...(formTaskId ? { taskId: formTaskId } : {}),
+        storageSource,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const ok = await addAsset(assetPayload);
+      if (ok) {
+        setUploadOpen(false);
+      }
+    } catch (err) {
+      console.error(err);
+      showToast(
+        'Nie udało się dodać assetu',
+        'error',
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!isDemoMode && !authLoading && !user) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
+        <Card className="space-y-4 py-12 text-center">
+          <div
+            className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border"
+            style={{
+              borderColor: 'rgb(var(--cl-accent-rgb) / 0.4)',
+              backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.12)',
+              color: 'var(--cl-accent)',
+            }}
+          >
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-bold text-white">Magazyn Assetów dla zalogowanych</h1>
+          <p className="mx-auto max-w-md text-sm text-slate-400">
+            Aby chronić zasoby zespołowe i miejsce na Dysku Google (1 TB), dostęp do katalogów i
+            uploadu plików mają wyłącznie zalogowani członkowie CoreLoop Project.
+          </p>
+          <div className="pt-2">
+            <Button size="lg" onClick={signInWithGoogle}>
+              <LogIn className="h-4 w-4" />
+              Zaloguj przez Google
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const projectTasks = tasks.filter((t) => t.projectId === formProjectId);
+
+  return (
+    <div className="space-y-6">
+      {/* Status podpięcia 1 TB Google Drive */}
+      <Card className="flex flex-wrap items-center justify-between gap-4 border-slate-800">
+        <div className="flex items-start gap-3">
+          <div
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+              driveStatus.configured
+                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
+                : 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+            }`}
+          >
+            <HardDrive className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-white">
+                Magazyn Google Drive 1 TB (michal.cias92@gmail.com)
+              </h2>
+              {driveStatus.configured ? (
+                <Badge variant="emerald" mono>
+                  <CheckCircle2 className="h-3 w-3" />
+                  Bezpośredni Upload Aktywny
+                </Badge>
+              ) : (
+                <Badge variant="amber" mono>
+                  Tryb Linków Zewnętrznych
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-slate-400">
+              {driveStatus.configured
+                ? `Pliki trafiają automatycznie do struktury folderów <projekt>/<kategoria> na Twoim Dysku Google (limit ${driveStatus.maxFileSizeMb} MB / plik przez stronę).`
+                : 'Dodawanie assetów przez linki (Google Drive / Fab / itch) działa od razu. Aby włączyć bezpośredni drag & drop na Twój Dysk 1 TB, ustaw 4 sekrety GOOGLE_DRIVE_*.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setSetupOpen(true)}>
+            <Terminal className="h-3.5 w-3.5" />
+            Instrukcja 1 TB Drive
+          </Button>
+          <Button variant="primary" size="sm" onClick={openAddModal}>
+            <Plus className="h-4 w-4" />
+            Dodaj asset
+          </Button>
+        </div>
+      </Card>
+
+      {/* Explorer: drzewo folderów + lista plików */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Lewy panel: Projekt & Hierarchia folderów */}
+        <Card className="space-y-4 lg:col-span-4 xl:col-span-3">
+          <div>
+            <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-slate-400">
+              Projekt
+            </label>
+            <select
+              value={selectedProjectId}
+              onChange={(e) => {
+                setSelectedProjectId(e.target.value);
+                setSelectedFolderId('ALL');
+              }}
+              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <p className="mb-2 font-mono text-[11px] uppercase tracking-wider text-slate-500">
+              Hierarchia folderów
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setSelectedFolderId('ALL')}
+              className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                selectedFolderId === 'ALL'
+                  ? 'border-[rgb(var(--cl-accent-rgb)/0.45)] bg-[rgb(var(--cl-accent-rgb)/0.14)] text-white'
+                  : 'border-transparent text-slate-300 hover:bg-slate-800/70'
+              }`}
+            >
+              <span className="flex items-center gap-2 font-medium">
+                <FolderOpen className="h-4 w-4" style={{ color: 'var(--cl-accent)' }} />
+                Wszystkie pliki
+              </span>
+              <span className="font-mono text-[11px] text-slate-400">
+                {projectAssets.length}
+              </span>
+            </button>
+
+            {ASSET_FOLDERS.map((folder) => {
+              const Icon = getFolderIcon(folder.id);
+              const count = projectAssets.filter((a) => a.folderId === folder.id).length;
+              const active = selectedFolderId === folder.id;
+              return (
+                <button
+                  key={folder.id}
+                  type="button"
+                  onClick={() => setSelectedFolderId(folder.id)}
+                  className={`flex w-full items-start justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
+                    active
+                      ? 'border-[rgb(var(--cl-accent-rgb)/0.45)] bg-[rgb(var(--cl-accent-rgb)/0.14)] text-white'
+                      : 'border-transparent text-slate-300 hover:bg-slate-800/70'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-start gap-2">
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                    <div className="min-w-0">
+                      <span className="block truncate text-xs font-medium">{folder.label}</span>
+                      <span className="block truncate text-[10px] text-slate-500">
+                        {folder.description}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="shrink-0 font-mono text-[11px] text-slate-400">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+
+        {/* Prawy panel: Lista plików */}
+        <div className="space-y-4 lg:col-span-8 xl:col-span-9">
+          <Card className="flex flex-wrap items-center gap-3 p-4">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Szukaj po nazwie, opisie lub wersji..."
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] py-2 pl-9 pr-3 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {(['ALL', ...ASSET_STATUSES] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`rounded-md border px-2.5 py-1.5 font-mono text-[11px] transition-colors ${
+                    statusFilter === st
+                      ? 'border-[rgb(var(--cl-accent-rgb)/0.45)] bg-[rgb(var(--cl-accent-rgb)/0.14)] text-white'
+                      : 'border-slate-800 bg-[#0b0e14] text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {st === 'ALL' ? 'Wszystkie' : st}
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          {visibleAssets.length === 0 ? (
+            <EmptyState
+              icon={CloudUpload}
+              title="Brak assetów w tym folderze"
+              description="Wrzuć pierwszy plik graficzny, model 3D, dźwięk lub dokumentację, aby nie zaśmiecać repozytorium kodu."
+              action={
+                <Button variant="primary" size="sm" onClick={openAddModal}>
+                  <Plus className="h-4 w-4" />
+                  Dodaj pierwszy asset
+                </Button>
+              }
+            />
+          ) : (
+            <div className="space-y-3">
+              {visibleAssets.map((asset) => {
+                const Icon = getFolderIcon(asset.folderId);
+                const uploader = userMap.get(asset.uploaderId);
+                const linkedTask = asset.taskId ? taskMap.get(asset.taskId) : undefined;
+                const safeUrl = sanitizeSafeUrl(asset.fileUrl);
+                const canModify = Boolean(
+                  user && (isPmOrAdmin || asset.uploaderId === user.uid)
+                );
+
+                return (
+                  <Card key={asset.id} glow className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                        style={{
+                          borderColor: 'rgb(var(--cl-accent-rgb) / 0.3)',
+                          backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.1)',
+                          color: 'var(--cl-accent)',
+                        }}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="truncate text-sm font-bold text-white">
+                            {asset.name}
+                          </h3>
+                          <Badge variant="sky" mono>
+                            {asset.version}
+                          </Badge>
+                          <Badge
+                            variant={
+                              asset.storageSource === 'google_drive' ? 'emerald' : 'slate'
+                            }
+                            mono
+                          >
+                            {asset.storageSource === 'google_drive'
+                              ? 'Google Drive'
+                              : 'Link'}
+                          </Badge>
+                        </div>
+
+                        {asset.description && (
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            {asset.description}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-slate-500">
+                          <span>{asset.folderId}</span>
+                          <span>•</span>
+                          <span>{uploader?.displayName ?? 'Twórca'}</span>
+                          <span>•</span>
+                          <span>{formatDateTimePL(asset.updatedAt)}</span>
+                          {asset.fileSizeBytes ? (
+                            <>
+                              <span>•</span>
+                              <span>{formatBytesPL(asset.fileSizeBytes)}</span>
+                            </>
+                          ) : null}
+                          {linkedTask && (
+                            <Badge variant="amber" mono>
+                              Zadanie: {linkedTask.title}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {canModify ? (
+                        <select
+                          value={asset.status}
+                          onChange={(e) =>
+                            editAsset(asset.id, { status: e.target.value as AssetStatus })
+                          }
+                          className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+                        >
+                          {ASSET_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <Badge
+                          variant={
+                            asset.status === 'Zatwierdzone'
+                              ? 'emerald'
+                              : asset.status === 'Do przeglądu'
+                              ? 'amber'
+                              : 'slate'
+                          }
+                        >
+                          {asset.status}
+                        </Badge>
+                      )}
+
+                      {safeUrl && (
+                        <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                          <Button variant="outline" size="sm">
+                            Otwórz
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Button>
+                        </a>
+                      )}
+
+                      {canModify && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeAsset(asset.id)}
+                          className="text-slate-500 hover:text-red-400"
+                          title="Usuń wpis"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Modal dodawania assetu */}
+      <Modal
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        title="Dodaj asset do Magazynu"
+        subtitle="Wszystkie pliki są uporządkowane według projektu i kategorii — bez zaśmiecania repozytorium kodu."
+        maxWidth="xl"
+      >
+        <form onSubmit={handleAddSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setUploadMode('drive_upload')}
+              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-all ${
+                uploadMode === 'drive_upload'
+                  ? 'border-[var(--cl-accent)] bg-[rgb(var(--cl-accent-rgb)/0.15)] text-white'
+                  : 'border-slate-800 bg-[#0b0e14] text-slate-400'
+              }`}
+            >
+              <Upload className="h-4 w-4" />
+              Wyślij na 1 TB Drive
+            </button>
+            <button
+              type="button"
+              onClick={() => setUploadMode('external_link')}
+              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-all ${
+                uploadMode === 'external_link'
+                  ? 'border-[var(--cl-accent)] bg-[rgb(var(--cl-accent-rgb)/0.15)] text-white'
+                  : 'border-slate-800 bg-[#0b0e14] text-slate-400'
+              }`}
+            >
+              <Link2 className="h-4 w-4" />
+              Dodaj link (Drive / Inny)
+            </button>
+          </div>
+
+          {uploadMode === 'drive_upload' && !driveStatus.configured && (
+            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-100">
+              Bezpośredni upload wymaga jednorazowej konfiguracji 4 sekretów{' '}
+              <code className="font-mono">GOOGLE_DRIVE_*</code> (zobacz przycisk{' '}
+              <strong>Instrukcja 1 TB Drive</strong>). Tymczasem możesz dodać plik przez zakładkę{' '}
+              <strong>Dodaj link</strong>.
+            </div>
+          )}
+
+          {uploadMode === 'drive_upload' ? (
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                Wybierz plik (max {driveStatus.maxFileSizeMb} MB)
+              </label>
+              <input
+                type="file"
+                onChange={(e) => {
+                  const chosen = e.target.files?.[0] ?? null;
+                  setFileObj(chosen);
+                  if (chosen && !formName) {
+                    setFormName(chosen.name);
+                  }
+                }}
+                className="w-full rounded-lg border border-dashed border-slate-700 bg-[#0b0e14] p-4 text-xs text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700"
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Link do pliku lub folderu (https://) *
+              </label>
+              <input
+                type="url"
+                required
+                value={formUrl}
+                onChange={(e) => setFormUrl(e.target.value)}
+                placeholder="https://drive.google.com/..."
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              />
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Projekt *</label>
+              <select
+                required
+                value={formProjectId}
+                onChange={(e) => {
+                  setFormProjectId(e.target.value);
+                  setFormTaskId('');
+                }}
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Folder kategorii *
+              </label>
+              <select
+                required
+                value={formFolderId}
+                onChange={(e) => setFormFolderId(e.target.value as AssetFolderId)}
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              >
+                {ASSET_FOLDERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Nazwa assetu *
+              </label>
+              <input
+                type="text"
+                required={uploadMode === 'external_link'}
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder="np. Brama_Schronu_LowPoly.fbx"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Wersja</label>
+              <input
+                type="text"
+                value={formVersion}
+                onChange={(e) => setFormVersion(e.target.value)}
+                placeholder="v1.0"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 font-mono text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Status</label>
+              <select
+                value={formStatus}
+                onChange={(e) => setFormStatus(e.target.value as AssetStatus)}
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              >
+                {ASSET_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Powiązane zadanie (opcjonalnie)
+              </label>
+              <select
+                value={formTaskId}
+                onChange={(e) => setFormTaskId(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              >
+                <option value="">Brak powiązania</option>
+                {projectTasks.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-300">
+              Krótki opis (np. skala, format, uwagi dla programisty)
+            </label>
+            <textarea
+              rows={2}
+              value={formDesc}
+              onChange={(e) => setFormDesc(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setUploadOpen(false)}>
+              Anuluj
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                submitting || (uploadMode === 'drive_upload' && !driveStatus.configured)
+              }
+            >
+              {submitting ? 'Zapisywanie...' : 'Dodaj do Magazynu'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Instrukcja konfiguracji 1 TB Google Drive */}
+      <Modal
+        open={setupOpen}
+        onClose={() => setSetupOpen(false)}
+        title="Podłączenie 1 TB Google Drive (michal.cias92@gmail.com)"
+        subtitle="Bezpieczna integracja serwerowa — żadne sekrety nie trafiają do przeglądarki ani na GitHuba."
+        maxWidth="xl"
+      >
+        <div className="space-y-4 text-sm text-slate-300">
+          <ol className="list-decimal space-y-2.5 pl-5 leading-relaxed">
+            <li>
+              Na swoim Dysku Google (<code>michal.cias92@gmail.com</code>) utwórz jeden pusty
+              folder główny, np. <strong>CoreLoop_Assets</strong>, i skopiuj jego ID z adresu
+              URL (ciąg po <code>/folders/</code>) jako{' '}
+              <code className="font-mono text-emerald-300">GOOGLE_DRIVE_ROOT_FOLDER_ID</code>.
+            </li>
+            <li>
+              W Google Cloud Console (projekt <code>CoreLoopProjectHub</code>) włącz{' '}
+              <strong>Google Drive API</strong>.
+            </li>
+            <li>
+              Utwórz <strong>OAuth 2.0 Client ID (Web application)</strong> i wygeneruj{' '}
+              <code className="font-mono text-emerald-300">GOOGLE_DRIVE_REFRESH_TOKEN</code> na
+              koncie <code>michal.cias92@gmail.com</code> z minimalnym zakresem{' '}
+              <code className="font-mono">https://www.googleapis.com/auth/drive.file</code>{' '}
+              (daje aplikacji dostęp <strong>wyłącznie</strong> do plików utworzonych przez nią
+              samą — zero dostępu do reszty Twojego prywatnego Dysku!).
+            </li>
+            <li>
+              Dodaj 4 wartości jako <strong>Secrets</strong> w{' '}
+              <strong>Firebase Console → App Hosting → coreloop-hub → Settings → Secrets</strong>{' '}
+              (lub lokalnie w <code>.env.local</code>):
+            </li>
+          </ol>
+
+          <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0b0e14] p-4 font-mono text-xs text-emerald-300">
+{`GOOGLE_DRIVE_CLIENT_ID=...
+GOOGLE_DRIVE_CLIENT_SECRET=...
+GOOGLE_DRIVE_REFRESH_TOKEN=...
+GOOGLE_DRIVE_ROOT_FOLDER_ID=...`}
+          </pre>
+
+          <p className="text-xs text-slate-400">
+            Zabezpieczenia wbudowane w endpoint <code>/api/drive/upload</code>: weryfikacja tokenu
+            Firebase Auth, allowlista rozszerzeń (blokuje <code>.exe</code>, skrypty i HTML),
+            limit 25 MB na plik przez stronę oraz twarde ograniczenie ścieżki do jednego folderu{' '}
+            <code>GOOGLE_DRIVE_ROOT_FOLDER_ID</code>.
+          </p>
+        </div>
+      </Modal>
+    </div>
+  );
+}

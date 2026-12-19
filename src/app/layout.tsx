@@ -22,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'CoreLoop Project Hub — Kolaboracyjny Gamedev w Krótkich Cyklach',
   description:
-    'Centralny hub organizacyjny i portal społecznościowy inicjatywy CoreLoop Project. Unreal Engine, atomowe zadania 2–4h, zero korpo-Scruma.',
+    'Centralny hub organizacyjny i portal społecznościowy inicjatywy CoreLoop Project. Otwarty gamedev, krótkie cykle, atomowe zadania 2–4h i dowolny silnik.',
 };
 
 export default function RootLayout({

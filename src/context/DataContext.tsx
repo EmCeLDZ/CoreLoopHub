@@ -5,8 +5,10 @@ import { onSnapshot } from 'firebase/firestore';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import {
   SEED_ANNOUNCEMENTS,
+  SEED_ASSETS,
   SEED_EVENT_RSVPS,
   SEED_EVENTS,
+  SEED_MENTORSHIPS,
   SEED_POLL_VOTES,
   SEED_POLLS,
   SEED_PROJECT_MEMBERS,
@@ -21,9 +23,11 @@ import { useToast } from '@/context/ToastContext';
 import type {
   Announcement,
   AppRole,
+  AssetItem,
   EventRsvp,
   GameRole,
   HubEvent,
+  MentorshipPair,
   Poll,
   PollVote,
   Project,
@@ -45,6 +49,8 @@ interface DataContextValue {
   eventRsvps: EventRsvp[];
   announcements: Announcement[];
   retrospectives: Retrospective[];
+  mentorships: MentorshipPair[];
+  assets: AssetItem[];
   loading: boolean;
   isDemoMode: boolean;
 
@@ -78,6 +84,12 @@ interface DataContextValue {
   editAnnouncement: (id: string, patch: Partial<Announcement>) => Promise<boolean>;
   removeAnnouncement: (id: string) => Promise<boolean>;
   saveRetrospective: (retro: Retrospective) => Promise<boolean>;
+  saveMentorship: (pair: MentorshipPair) => Promise<boolean>;
+  editMentorship: (id: string, patch: Partial<MentorshipPair>) => Promise<boolean>;
+  removeMentorship: (id: string) => Promise<boolean>;
+  addAsset: (asset: AssetItem) => Promise<boolean>;
+  editAsset: (id: string, patch: Partial<AssetItem>) => Promise<boolean>;
+  removeAsset: (id: string) => Promise<boolean>;
   runSeedDatabase: (forceOverwrite?: boolean) => Promise<void>;
 }
 
@@ -106,6 +118,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
   const [retrospectives, setRetrospectives] = useState<Retrospective[]>(
     isFirebaseConfigured ? [] : SEED_RETROSPECTIVES
+  );
+  const [mentorships, setMentorships] = useState<MentorshipPair[]>(
+    isFirebaseConfigured ? [] : SEED_MENTORSHIPS
+  );
+  const [assets, setAssets] = useState<AssetItem[]>(
+    isFirebaseConfigured ? [] : SEED_ASSETS
   );
   const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
 
@@ -208,12 +226,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             setEventRsvps(snap.docs.map((d) => d.data() as EventRsvp));
           },
           handleSnapError('eventRsvps')
+        ),
+        onSnapshot(
+          fs.getCollectionRef('mentorships'),
+          (snap) => {
+            setMentorships(snap.docs.map((d) => d.data() as MentorshipPair));
+          },
+          handleSnapError('mentorships')
+        ),
+        onSnapshot(
+          fs.getCollectionRef('assets'),
+          (snap) => {
+            setAssets(snap.docs.map((d) => d.data() as AssetItem));
+          },
+          handleSnapError('assets')
         )
       );
     } else {
       setUsers([]);
       setPollVotes([]);
       setEventRsvps([]);
+      setMentorships([]);
+      setAssets([]);
     }
 
     return () => {
@@ -419,6 +453,51 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [wrapWrite]
   );
 
+  const saveMentorship = useCallback(
+    (pair: MentorshipPair) =>
+      wrapWrite(
+        () => fs.upsertMentorship(pair),
+        'Przypisano parę mentorską!'
+      ),
+    [wrapWrite]
+  );
+
+  const editMentorship = useCallback(
+    (id: string, patch: Partial<MentorshipPair>) =>
+      wrapWrite(
+        () => fs.updateMentorship(id, patch),
+        'Zaktualizowano relację mentorską'
+      ),
+    [wrapWrite]
+  );
+
+  const removeMentorship = useCallback(
+    (id: string) =>
+      wrapWrite(
+        () => fs.deleteMentorship(id),
+        'Usunięto przypisanie mentorskie'
+      ),
+    [wrapWrite]
+  );
+
+  const addAsset = useCallback(
+    (asset: AssetItem) =>
+      wrapWrite(() => fs.createAsset(asset), `Dodano asset „${asset.name}”`),
+    [wrapWrite]
+  );
+
+  const editAsset = useCallback(
+    (id: string, patch: Partial<AssetItem>) =>
+      wrapWrite(() => fs.updateAsset(id, patch), 'Zaktualizowano status assetu'),
+    [wrapWrite]
+  );
+
+  const removeAsset = useCallback(
+    (id: string) =>
+      wrapWrite(() => fs.deleteAsset(id), 'Usunięto wpis assetu z rejestru'),
+    [wrapWrite]
+  );
+
   useEffect(() => {
     if (
       !isFirebaseConfigured ||
@@ -486,6 +565,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         eventRsvps,
         announcements,
         retrospectives,
+        mentorships,
+        assets,
         loading,
         isDemoMode: !isFirebaseConfigured,
         saveProfile,
@@ -513,6 +594,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         editAnnouncement,
         removeAnnouncement,
         saveRetrospective,
+        saveMentorship,
+        editMentorship,
+        removeMentorship,
+        addAsset,
+        editAsset,
+        removeAsset,
         runSeedDatabase,
       }}
     >

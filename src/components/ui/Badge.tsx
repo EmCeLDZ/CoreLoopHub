@@ -12,7 +12,7 @@ type BadgeVariant =
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
   default: 'border-slate-700 bg-slate-800/80 text-slate-200',
-  sky: 'border-sky-500/35 bg-sky-500/10 text-sky-300',
+  sky: 'border-[rgb(var(--cl-accent-rgb)/0.38)] bg-[rgb(var(--cl-accent-rgb)/0.12)] text-[var(--cl-accent)]',
   emerald: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300',
   amber: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
   red: 'border-red-500/40 bg-red-500/10 text-red-300',
