@@ -21,8 +21,7 @@ export async function POST(request: Request) {
   if (!isDriveServerConfigured()) {
     return NextResponse.json(
       {
-        error:
-          'Bezpośredni upload na Dysk Google nie jest jeszcze skonfigurowany na serwerze. Użyj trybu dodawania linku lub uzupełnij sekrety GOOGLE_DRIVE_*.',
+        error: 'Bezpośrednie przesyłanie plików jest chwilowo niedostępne.',
       },
       { status: 503 }
     );

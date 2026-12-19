@@ -20,7 +20,6 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
-  Terminal,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -80,7 +79,6 @@ export function AssetVault() {
     maxFileSizeMb: 5120,
     allowedExtensions: [],
   });
-  const [setupOpen, setSetupOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{
     percent: number;
     uploadedBytes: number;
@@ -371,8 +369,8 @@ export function AssetVault() {
           </div>
           <h1 className="text-xl font-bold text-white">Magazyn Assetów dla zalogowanych</h1>
           <p className="mx-auto max-w-md text-sm text-slate-400">
-            Aby chronić zasoby zespołowe i miejsce na Dysku Google (1 TB), dostęp do katalogów i
-            uploadu plików mają wyłącznie zalogowani członkowie CoreLoop Project.
+            Dostęp do katalogów i przesyłania plików mają wyłącznie zalogowani członkowie
+            CoreLoop Project.
           </p>
           <div className="pt-2">
             <Button size="lg" onClick={signInWithGoogle}>
@@ -389,52 +387,44 @@ export function AssetVault() {
 
   return (
     <div className="space-y-6">
-      {/* Status podpięcia 1 TB Google Drive */}
+      {/* Status magazynu plików */}
       <Card className="flex flex-wrap items-center justify-between gap-4 border-slate-800">
         <div className="flex items-start gap-3">
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
               driveStatus.configured
                 ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
-                : 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+                : 'border-slate-700 bg-slate-800/70 text-slate-300'
             }`}
           >
             <HardDrive className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold text-white">
-                Magazyn Google Drive 1 TB (michal.cias92@gmail.com)
-              </h2>
+              <h2 className="text-sm font-bold text-white">Magazyn plików zespołu</h2>
               {driveStatus.configured ? (
                 <Badge variant="emerald" mono>
                   <CheckCircle2 className="h-3 w-3" />
-                  Bezpośredni Upload Aktywny
+                  Upload aktywny
                 </Badge>
               ) : (
-                <Badge variant="amber" mono>
-                  Tryb Linków Zewnętrznych
+                <Badge variant="slate" mono>
+                  Tryb linków
                 </Badge>
               )}
             </div>
             <p className="mt-0.5 text-xs text-slate-400">
               {driveStatus.configured
-                ? `Bezpośredni Resumable Upload prosto na Twój Dysk Google do <projekt>/<kategoria> (limit ${Math.round(driveStatus.maxFileSizeMb / 1024)} GB / plik, bez obciążania serwera).`
-                : 'Dodawanie assetów przez linki (Google Drive / Fab / itch) działa od razu. Aby włączyć bezpośredni drag & drop na Twój Dysk 1 TB, ustaw 4 sekrety GOOGLE_DRIVE_*.'}
+                ? `Przesyłanie plików do ${Math.round(driveStatus.maxFileSizeMb / 1024)} GB na plik z automatycznym podziałem na projekty i kategorie.`
+                : 'Dodawaj zasoby przez linki zewnętrzne (Dysk Google, Fab, itch.io) z podziałem na projekty i kategorie.'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setSetupOpen(true)}>
-            <Terminal className="h-3.5 w-3.5" />
-            Instrukcja 1 TB Drive
-          </Button>
-          <Button variant="primary" size="sm" onClick={openAddModal}>
-            <Plus className="h-4 w-4" />
-            Dodaj asset
-          </Button>
-        </div>
+        <Button variant="primary" size="sm" onClick={openAddModal}>
+          <Plus className="h-4 w-4" />
+          Dodaj asset
+        </Button>
       </Card>
 
       {/* Explorer: drzewo folderów + lista plików */}
@@ -708,7 +698,7 @@ export function AssetVault() {
               }`}
             >
               <Upload className="h-4 w-4" />
-              Wyślij na 1 TB Drive
+              Prześlij plik
             </button>
             <button
               type="button"
@@ -725,10 +715,8 @@ export function AssetVault() {
           </div>
 
           {uploadMode === 'drive_upload' && !driveStatus.configured && (
-            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-100">
-              Bezpośredni upload wymaga jednorazowej konfiguracji 4 sekretów{' '}
-              <code className="font-mono">GOOGLE_DRIVE_*</code> (zobacz przycisk{' '}
-              <strong>Instrukcja 1 TB Drive</strong>). Tymczasem możesz dodać plik przez zakładkę{' '}
+            <div className="rounded-xl border border-slate-700 bg-slate-900/70 p-3 text-xs text-slate-300">
+              Bezpośrednie przesyłanie plików jest chwilowo niedostępne. Skorzystaj z zakładki{' '}
               <strong>Dodaj link</strong>.
             </div>
           )}
@@ -755,7 +743,7 @@ export function AssetVault() {
                 <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#0b0e14] p-3">
                   <div className="flex items-center justify-between font-mono text-xs">
                     <span style={{ color: 'var(--cl-accent)' }}>
-                      Wysyłanie na 1 TB Drive... {uploadProgress.percent}%
+                      Przesyłanie... {uploadProgress.percent}%
                     </span>
                     <span className="text-slate-400">
                       {formatBytesPL(uploadProgress.uploadedBytes)} /{' '}
@@ -914,57 +902,6 @@ export function AssetVault() {
             </Button>
           </div>
         </form>
-      </Modal>
-
-      {/* Instrukcja konfiguracji 1 TB Google Drive */}
-      <Modal
-        open={setupOpen}
-        onClose={() => setSetupOpen(false)}
-        title="Podłączenie 1 TB Google Drive (michal.cias92@gmail.com)"
-        subtitle="Bezpieczna integracja serwerowa — żadne sekrety nie trafiają do przeglądarki ani na GitHuba."
-        maxWidth="xl"
-      >
-        <div className="space-y-4 text-sm text-slate-300">
-          <ol className="list-decimal space-y-2.5 pl-5 leading-relaxed">
-            <li>
-              Na swoim Dysku Google (<code>michal.cias92@gmail.com</code>) utwórz jeden pusty
-              folder główny, np. <strong>CoreLoop_Assets</strong>, i skopiuj jego ID z adresu
-              URL (ciąg po <code>/folders/</code>) jako{' '}
-              <code className="font-mono text-emerald-300">GOOGLE_DRIVE_ROOT_FOLDER_ID</code>.
-            </li>
-            <li>
-              W Google Cloud Console (projekt <code>CoreLoopProjectHub</code>) włącz{' '}
-              <strong>Google Drive API</strong>.
-            </li>
-            <li>
-              Utwórz <strong>OAuth 2.0 Client ID (Web application)</strong> i wygeneruj{' '}
-              <code className="font-mono text-emerald-300">GOOGLE_DRIVE_REFRESH_TOKEN</code> na
-              koncie <code>michal.cias92@gmail.com</code> z minimalnym zakresem{' '}
-              <code className="font-mono">https://www.googleapis.com/auth/drive.file</code>{' '}
-              (daje aplikacji dostęp <strong>wyłącznie</strong> do plików utworzonych przez nią
-              samą — zero dostępu do reszty Twojego prywatnego Dysku!).
-            </li>
-            <li>
-              Dodaj 4 wartości jako <strong>Secrets</strong> w{' '}
-              <strong>Firebase Console → App Hosting → coreloop-hub → Settings → Secrets</strong>{' '}
-              (lub lokalnie w <code>.env.local</code>):
-            </li>
-          </ol>
-
-          <pre className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0b0e14] p-4 font-mono text-xs text-emerald-300">
-{`GOOGLE_DRIVE_CLIENT_ID=...
-GOOGLE_DRIVE_CLIENT_SECRET=...
-GOOGLE_DRIVE_REFRESH_TOKEN=...
-GOOGLE_DRIVE_ROOT_FOLDER_ID=...`}
-          </pre>
-
-          <p className="text-xs text-slate-400">
-            Zabezpieczenia wbudowane w endpoint <code>/api/drive/upload</code>: weryfikacja tokenu
-            Firebase Auth, allowlista rozszerzeń (blokuje <code>.exe</code>, skrypty i HTML),
-            limit 25 MB na plik przez stronę oraz twarde ograniczenie ścieżki do jednego folderu{' '}
-            <code>GOOGLE_DRIVE_ROOT_FOLDER_ID</code>.
-          </p>
-        </div>
       </Modal>
     </div>
   );
