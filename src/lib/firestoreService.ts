@@ -28,6 +28,7 @@ import type {
   MentorshipPair,
   Poll,
   Project,
+  ProjectPitch,
   Retrospective,
   RsvpStatus,
   TaskComment,
@@ -333,6 +334,54 @@ export async function updateAsset(
 export async function deleteAsset(id: string): Promise<void> {
   const firestore = requireDb();
   await deleteDoc(doc(firestore, 'assets', id));
+}
+
+export async function upsertProjectPitch(pitch: ProjectPitch): Promise<void> {
+  const firestore = requireDb();
+  await setDoc(
+    doc(firestore, 'projectPitches', pitch.id),
+    {
+      ...pitch,
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
+export async function updateProjectPitch(
+  id: string,
+  patch: Partial<ProjectPitch>
+): Promise<void> {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, 'projectPitches', id), {
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function deleteProjectPitch(id: string): Promise<void> {
+  const firestore = requireDb();
+  await deleteDoc(doc(firestore, 'projectPitches', id));
+}
+
+export async function togglePitchVoteDoc(
+  pitchId: string,
+  userId: string,
+  currentlyVoted: boolean
+): Promise<void> {
+  const firestore = requireDb();
+  const id = `${pitchId}_${userId}`;
+  const ref = doc(firestore, 'pitchVotes', id);
+  if (currentlyVoted) {
+    await deleteDoc(ref);
+  } else {
+    await setDoc(ref, {
+      id,
+      pitchId,
+      userId,
+      createdAt: new Date().toISOString(),
+    });
+  }
 }
 
 export async function seedCoreStarterData(

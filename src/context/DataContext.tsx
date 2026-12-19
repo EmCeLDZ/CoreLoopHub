@@ -9,6 +9,8 @@ import {
   SEED_EVENT_RSVPS,
   SEED_EVENTS,
   SEED_MENTORSHIPS,
+  SEED_PITCH_VOTES,
+  SEED_PITCHES,
   SEED_POLL_VOTES,
   SEED_POLLS,
   SEED_PROJECT_MEMBERS,
@@ -18,6 +20,7 @@ import {
   SEED_USERS,
 } from '@/lib/seedData';
 import * as fs from '@/lib/firestoreService';
+import { slugify } from '@/lib/utils';
 import { notifyDiscordClient } from '@/lib/notifyClient';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -29,10 +32,12 @@ import type {
   GameRole,
   HubEvent,
   MentorshipPair,
+  PitchVote,
   Poll,
   PollVote,
   Project,
   ProjectMember,
+  ProjectPitch,
   Retrospective,
   RsvpStatus,
   TaskComment,
@@ -53,6 +58,8 @@ interface DataContextValue {
   retrospectives: Retrospective[];
   mentorships: MentorshipPair[];
   assets: AssetItem[];
+  projectPitches: ProjectPitch[];
+  pitchVotes: PitchVote[];
   loading: boolean;
   isDemoMode: boolean;
 
@@ -103,6 +110,15 @@ interface DataContextValue {
   addAsset: (asset: AssetItem) => Promise<boolean>;
   editAsset: (id: string, patch: Partial<AssetItem>) => Promise<boolean>;
   removeAsset: (id: string) => Promise<boolean>;
+  savePitch: (pitch: ProjectPitch) => Promise<boolean>;
+  editPitch: (id: string, patch: Partial<ProjectPitch>) => Promise<boolean>;
+  removePitch: (id: string) => Promise<boolean>;
+  toggleVoteOnPitch: (
+    pitchId: string,
+    userId: string,
+    currentlyVoted: boolean
+  ) => Promise<boolean>;
+  promotePitchToProject: (pitch: ProjectPitch) => Promise<boolean>;
   runSeedDatabase: (forceOverwrite?: boolean) => Promise<void>;
 }
 
@@ -137,6 +153,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
   const [assets, setAssets] = useState<AssetItem[]>(
     isFirebaseConfigured ? [] : SEED_ASSETS
+  );
+  const [projectPitches, setProjectPitches] = useState<ProjectPitch[]>(
+    isFirebaseConfigured ? [] : SEED_PITCHES
+  );
+  const [pitchVotes, setPitchVotes] = useState<PitchVote[]>(
+    isFirebaseConfigured ? [] : SEED_PITCH_VOTES
   );
   const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
 
@@ -253,6 +275,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             setAssets(snap.docs.map((d) => d.data() as AssetItem));
           },
           handleSnapError('assets')
+        ),
+        onSnapshot(
+          fs.getCollectionRef('projectPitches'),
+          (snap) => {
+            setProjectPitches(snap.docs.map((d) => d.data() as ProjectPitch));
+          },
+          handleSnapError('projectPitches')
+        ),
+        onSnapshot(
+          fs.getCollectionRef('pitchVotes'),
+          (snap) => {
+            setPitchVotes(snap.docs.map((d) => d.data() as PitchVote));
+          },
+          handleSnapError('pitchVotes')
         )
       );
     } else {
@@ -261,6 +297,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setEventRsvps([]);
       setMentorships([]);
       setAssets([]);
+      setProjectPitches([]);
+      setPitchVotes([]);
     }
 
     return () => {
@@ -396,7 +434,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         | 'task_completed'
         | 'poll_created'
         | 'event_created'
-        | 'announcement_created',
+        | 'announcement_created'
+        | 'pitch_created',
       title: string,
       description: string,
       color: number
@@ -612,6 +651,102 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [wrapWrite]
   );
 
+  const savePitch = useCallback(
+    async (pitch: ProjectPitch) => {
+      const ok = await wrapWrite(
+        () => fs.upsertProjectPitch(pitch),
+        `Zapisano pomysł „${pitch.title}” na Giełdzie`
+      );
+      if (ok) {
+        void emitDiscord(
+          'pitch_created',
+          `Nowy pomysł na projekt: ${pitch.title}`,
+          `${pitch.tagline}\nSilnik: ${pitch.engine} • Scope: ${pitch.scopeLevel}`,
+          0xa78bfa
+        );
+      }
+      return ok;
+    },
+    [wrapWrite, emitDiscord]
+  );
+
+  const editPitch = useCallback(
+    (id: string, patch: Partial<ProjectPitch>) =>
+      wrapWrite(() => fs.updateProjectPitch(id, patch), 'Zaktualizowano pomysł'),
+    [wrapWrite]
+  );
+
+  const removePitch = useCallback(
+    (id: string) =>
+      wrapWrite(() => fs.deleteProjectPitch(id), 'Usunięto pomysł z Giełdy'),
+    [wrapWrite]
+  );
+
+  const toggleVoteOnPitch = useCallback(
+    (pitchId: string, userId: string, currentlyVoted: boolean) =>
+      wrapWrite(
+        () => fs.togglePitchVoteDoc(pitchId, userId, currentlyVoted),
+        currentlyVoted ? 'Cofnięto głos' : 'Oddano głos na pomysł! (+10 XP)'
+      ),
+    [wrapWrite]
+  );
+
+  const promotePitchToProject = useCallback(
+    async (pitch: ProjectPitch) => {
+      const baseSlug = slugify(pitch.title) || 'projekt';
+      const slug = projects.some((p) => p.slug === baseSlug)
+        ? `${baseSlug}-${Date.now().toString(36).slice(-4)}`
+        : baseSlug;
+      const newProject: Project = {
+        id: `proj-${slug}`,
+        slug,
+        title: pitch.title,
+        tagline: pitch.tagline,
+        description: pitch.tagline,
+        genre: pitch.genre,
+        perspective: pitch.perspective,
+        engine: pitch.engine,
+        scopeLevel: pitch.scopeLevel,
+        whyWeShipIt: pitch.whyWeShipIt,
+        coreLoopSteps: pitch.coreLoopSteps,
+        status: 'Aktywny — Cykl #1',
+        coverAccent: 'sky',
+        neededRoles: pitch.neededRoles,
+        links: {
+          repoInfo: 'GitHub + Git LFS • branch main chroniony • osobne gałęzie zadaniowe',
+          sandboxUrl: 'https://drive.google.com',
+          buildUrl: 'https://itch.io',
+          driveUrl: 'https://drive.google.com',
+        },
+        milestones: [
+          {
+            phase: 'Tydzień 1–2',
+            title: 'Szkielet & Graybox',
+            items: ['Grywalny core loop 30 sekund na szarych blokach'],
+          },
+          {
+            phase: 'Tydzień 3+',
+            title: 'Modułowe „Mięso”',
+            items: ['Podmiana assetów, warstwa audio/UI i playtesty'],
+          },
+        ],
+        createdAt: new Date().toISOString(),
+      };
+      const created = await wrapWrite(
+        () => fs.createProject(newProject),
+        `Awansowano „${pitch.title}” do Aktywnych Projektów!`
+      );
+      if (created) {
+        await fs.updateProjectPitch(pitch.id, {
+          status: 'promoted',
+          promotedProjectSlug: slug,
+        });
+      }
+      return created;
+    },
+    [projects, wrapWrite]
+  );
+
   useEffect(() => {
     if (
       !isFirebaseConfigured ||
@@ -681,6 +816,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         retrospectives,
         mentorships,
         assets,
+        projectPitches,
+        pitchVotes,
         loading,
         isDemoMode: !isFirebaseConfigured,
         saveProfile,
@@ -716,6 +853,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         addAsset,
         editAsset,
         removeAsset,
+        savePitch,
+        editPitch,
+        removePitch,
+        toggleVoteOnPitch,
+        promotePitchToProject,
         runSeedDatabase,
       }}
     >

@@ -5,10 +5,12 @@ import {
   type EventRsvp,
   type HubEvent,
   type MentorshipPair,
+  type PitchVote,
   type Poll,
   type PollVote,
   type Project,
   type ProjectMember,
+  type ProjectPitch,
   type Retrospective,
   type TaskItem,
   type UserProfile,
@@ -993,4 +995,62 @@ export const SEED_ASSETS: AssetItem[] = [
     createdAt: hoursAgo(65),
     updatedAt: hoursAgo(65),
   },
+];
+
+export const SEED_PITCHES: ProjectPitch[] = [
+  {
+    id: 'demo-marta',
+    authorId: 'demo-marta',
+    title: 'Kurier Ciszy',
+    tagline: 'Krótka gra 2.5D o dostarczaniu paczek przez opuszczone miasteczko z ograniczeniem hałasu.',
+    genre: 'Skradanka / Kurier',
+    perspective: 'Top-Down',
+    engine: 'Godot',
+    scopeLevel: 'Kompaktowy',
+    coreLoopSteps: [
+      'Odbierz paczkę w bazie i wybierz trasę',
+      'Przekradnij się obok patrolujących dronów',
+      'Zostaw przesyłkę i zgarnij kredyty na ciche buty',
+    ],
+    whyWeShipIt: 'Jedna dzielnica na siatce, 1 typ drona, prosty system hałasu jako koło na ziemi.',
+    neededRoles: [
+      'Programowanie — Godot (GDScript / C#)',
+      'Grafika 2D / Concept Art / UI',
+      'Audio / Dźwięk / Muzyka',
+    ],
+    status: 'voting',
+    createdAt: hoursAgo(32),
+    updatedAt: hoursAgo(12),
+  },
+  {
+    id: 'demo-kasia',
+    authorId: 'demo-kasia',
+    title: 'Kuźnia na Krawędzi',
+    tagline: 'Szybki arcade crafting: wykuj broń pod zamówienie wojowników w 60 sekund.',
+    genre: 'Arcade / Management',
+    perspective: 'TPP',
+    engine: 'Dowolny',
+    scopeLevel: 'Mały',
+    coreLoopSteps: [
+      'Przyjmij zamówienie (miecz / topór / tarcza)',
+      'Rozgrzej sztabkę i uderz w rytmie na kowadle',
+      'Oddaj broń przed końcem kolejki i ulepsz piec',
+    ],
+    whyWeShipIt: 'Jedna mała izba kuźni, 3 receptury, świetny materiał do portfolio 3D i VFX.',
+    neededRoles: [
+      'Grafika 3D / Modele / Tekstury',
+      'VFX',
+      'Audio / Dźwięk / Muzyka',
+      'Game Design / Level Design / Fabuła',
+    ],
+    status: 'voting',
+    createdAt: hoursAgo(18),
+    updatedAt: hoursAgo(6),
+  },
+];
+
+export const SEED_PITCH_VOTES: PitchVote[] = [
+  { id: 'demo-marta_demo-emce', pitchId: 'demo-marta', userId: 'demo-emce', createdAt: hoursAgo(10) },
+  { id: 'demo-marta_demo-tomek', pitchId: 'demo-marta', userId: 'demo-tomek', createdAt: hoursAgo(8) },
+  { id: 'demo-kasia_demo-bartek', pitchId: 'demo-kasia', userId: 'demo-bartek', createdAt: hoursAgo(5) },
 ];

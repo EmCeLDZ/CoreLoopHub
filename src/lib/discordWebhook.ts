@@ -12,7 +12,8 @@ export interface DiscordNotificationPayload {
     | 'task_completed'
     | 'poll_created'
     | 'event_created'
-    | 'announcement_created';
+    | 'announcement_created'
+    | 'pitch_created';
   title: string;
   description: string;
   url?: string;

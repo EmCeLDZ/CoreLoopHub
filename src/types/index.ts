@@ -406,3 +406,30 @@ export interface MentorshipPair {
   createdAt: string;
   updatedAt: string;
 }
+
+export type PitchStatus = 'voting' | 'promoted' | 'archived';
+
+export interface ProjectPitch {
+  id: string;
+  authorId: string;
+  title: string;
+  tagline: string;
+  genre: string;
+  perspective: string;
+  engine: string;
+  scopeLevel: ProjectScopeLevel;
+  coreLoopSteps: string[];
+  whyWeShipIt: string;
+  neededRoles: GameRole[];
+  status: PitchStatus;
+  promotedProjectSlug?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PitchVote {
+  id: string;
+  pitchId: string;
+  userId: string;
+  createdAt: string;
+}

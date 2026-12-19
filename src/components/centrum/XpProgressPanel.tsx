@@ -18,8 +18,17 @@ export function XpProgressPanel({
   currentProfile,
   onInspectUser,
 }: XpProgressPanelProps) {
-  const { users, projects, tasks, assets, mentorships, pollVotes, eventRsvps } =
-    useData();
+  const {
+    users,
+    projects,
+    tasks,
+    assets,
+    mentorships,
+    pollVotes,
+    eventRsvps,
+    projectPitches,
+    pitchVotes,
+  } = useData();
 
   const doneColumnIds = useMemo(() => {
     const ids = new Set<string>(['done']);
@@ -39,9 +48,21 @@ export function XpProgressPanel({
         mentorships,
         pollVotes,
         eventRsvps,
+        projectPitches,
+        pitchVotes,
         doneColumnIds,
       }),
-    [currentProfile, tasks, assets, mentorships, pollVotes, eventRsvps, doneColumnIds]
+    [
+      currentProfile,
+      tasks,
+      assets,
+      mentorships,
+      pollVotes,
+      eventRsvps,
+      projectPitches,
+      pitchVotes,
+      doneColumnIds,
+    ]
   );
 
   const leaderboard = useMemo(() => {
@@ -54,12 +75,24 @@ export function XpProgressPanel({
           mentorships,
           pollVotes,
           eventRsvps,
+          projectPitches,
+          pitchVotes,
           doneColumnIds,
         }),
       }))
       .sort((a, b) => b.xp.totalXp - a.xp.totalXp)
       .slice(0, 5);
-  }, [users, tasks, assets, mentorships, pollVotes, eventRsvps, doneColumnIds]);
+  }, [
+    users,
+    tasks,
+    assets,
+    mentorships,
+    pollVotes,
+    eventRsvps,
+    projectPitches,
+    pitchVotes,
+    doneColumnIds,
+  ]);
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">

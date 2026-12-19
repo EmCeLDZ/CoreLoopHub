@@ -2,7 +2,9 @@ import type {
   AssetItem,
   EventRsvp,
   MentorshipPair,
+  PitchVote,
   PollVote,
+  ProjectPitch,
   TaskItem,
   UserProfile,
 } from '@/types';
@@ -99,6 +101,8 @@ export function calculateUserXp(
     mentorships: MentorshipPair[];
     pollVotes: PollVote[];
     eventRsvps: EventRsvp[];
+    projectPitches?: ProjectPitch[];
+    pitchVotes?: PitchVote[];
     doneColumnIds?: Set<string>;
   }
 ): UserXpSummary {
@@ -132,10 +136,20 @@ export function calculateUserXp(
   const mentoringXp = mentorPairsCount * 60;
 
   const votesCount = data.pollVotes.filter((v) => v.userId === uid).length;
+  const pitchVotesCount = (data.pitchVotes ?? []).filter(
+    (v) => v.userId === uid
+  ).length;
+  const authoredPitchesCount = (data.projectPitches ?? []).filter(
+    (p) => p.authorId === uid
+  ).length;
   const goingCount = data.eventRsvps.filter(
     (r) => r.userId === uid && r.status === 'going'
   ).length;
-  const communityXp = votesCount * 15 + goingCount * 20;
+  const communityXp =
+    votesCount * 15 +
+    goingCount * 20 +
+    pitchVotesCount * 10 +
+    authoredPitchesCount * 25;
 
   const totalXp = profileXp + tasksXp + assetsXp + mentoringXp + communityXp;
   const lvl = getLevelFromXp(totalXp);

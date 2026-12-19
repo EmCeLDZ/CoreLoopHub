@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Database, FolderKanban, Plus } from 'lucide-react';
+import { Database, FolderKanban, Lightbulb, Plus } from 'lucide-react';
 import type { GameRole, Project, ProjectStatus } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
@@ -13,6 +13,7 @@ import { PageSkeletonGrid } from '@/components/ui/Skeleton';
 import { ProjectCard } from '@/components/projects/ProjectCard';
 import { JoinProjectModal } from '@/components/projects/JoinProjectModal';
 import { CreateProjectModal } from '@/components/projects/CreateProjectModal';
+import { PitchArena } from '@/components/projects/PitchArena';
 
 const STATUS_FILTERS: ('ALL' | ProjectStatus)[] = [
   'ALL',
@@ -29,6 +30,7 @@ export default function ProjektyPage() {
     projects,
     projectMembers,
     tasks,
+    projectPitches,
     loading,
     addProject,
     joinProjectTeam,
@@ -37,10 +39,13 @@ export default function ProjektyPage() {
   } = useData();
   const { showToast } = useToast();
 
+  const [activeTab, setActiveTab] = useState<'projects' | 'pitches'>('projects');
   const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>('ALL');
   const [modalProject, setModalProject] = useState<Project | null>(null);
   const [modalMode, setModalMode] = useState<'join' | 'leave'>('join');
   const [createOpen, setCreateOpen] = useState(false);
+
+  const votingPitchesCount = projectPitches.filter((p) => p.status === 'voting').length;
 
   const filteredProjects = useMemo(() => {
     if (statusFilter === 'ALL') return projects;
@@ -87,7 +92,7 @@ export default function ProjektyPage() {
           </p>
         </div>
 
-        {isAdmin && (
+        {isAdmin && activeTab === 'projects' && (
           <Button variant="primary" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             Dodaj projekt
@@ -95,6 +100,38 @@ export default function ProjektyPage() {
         )}
       </div>
 
+      {/* Przełącznik zakładek */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-4">
+        <button
+          type="button"
+          onClick={() => setActiveTab('projects')}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
+            activeTab === 'projects'
+              ? 'border-[rgb(var(--cl-accent-rgb)/0.5)] bg-[rgb(var(--cl-accent-rgb)/0.14)] text-white shadow-sm'
+              : 'border-slate-800 bg-[var(--cl-bg-surface)] text-slate-400 hover:border-slate-700 hover:text-white'
+          }`}
+        >
+          <FolderKanban className="h-4 w-4" />
+          Aktywne Projekty ({projects.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('pitches')}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all ${
+            activeTab === 'pitches'
+              ? 'border-[rgb(var(--cl-accent-rgb)/0.5)] bg-[rgb(var(--cl-accent-rgb)/0.14)] text-white shadow-sm'
+              : 'border-slate-800 bg-[var(--cl-bg-surface)] text-slate-400 hover:border-slate-700 hover:text-white'
+          }`}
+        >
+          <Lightbulb className="h-4 w-4" />
+          Giełda Pomysłów — Głosowanie ({votingPitchesCount})
+        </button>
+      </div>
+
+      {activeTab === 'pitches' ? (
+        <PitchArena />
+      ) : (
+        <>
       <div className="flex flex-wrap gap-2">
         {STATUS_FILTERS.map((st) => (
           <button
@@ -157,6 +194,8 @@ export default function ProjektyPage() {
             />
           ))}
         </div>
+      )}
+        </>
       )}
 
       <JoinProjectModal
