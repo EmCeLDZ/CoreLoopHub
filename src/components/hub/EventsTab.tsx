@@ -92,6 +92,7 @@ export function EventsTab() {
     const myRsvp = user ? rsvps.find((r) => r.userId === user.uid) : undefined;
     const goingList = rsvps.filter((r) => r.status === 'going');
     const maybeList = rsvps.filter((r) => r.status === 'maybe');
+    const notGoingList = rsvps.filter((r) => r.status === 'not_going');
     const linkedProject = event.projectId ? projectMap.get(event.projectId) : undefined;
     const canDelete = Boolean(user && (isAdmin || isPmOrAdmin || event.createdBy === user.uid));
 
@@ -165,7 +166,7 @@ export function EventsTab() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-400">
               <Users className="h-3.5 w-3.5 text-sky-400" />
-              Będzie: {goingList.length} • Niepewny: {maybeList.length}
+              Będzie: {goingList.length} • Niepewny: {maybeList.length} • Nie da rady: {notGoingList.length}
             </span>
 
             {user ? (
@@ -199,7 +200,7 @@ export function EventsTab() {
             )}
           </div>
 
-          {(goingList.length > 0 || maybeList.length > 0) && (
+          {(goingList.length > 0 || maybeList.length > 0 || notGoingList.length > 0) && (
             <div className="flex flex-wrap gap-1.5">
               {goingList.map((r) => {
                 const person = userMap.get(r.userId);
@@ -215,6 +216,15 @@ export function EventsTab() {
                 return (
                   <Badge key={r.id} variant="amber" mono>
                     ? {person?.displayName ?? 'Uczestnik'}
+                  </Badge>
+                );
+              })}
+              {notGoingList.map((r) => {
+                const person = userMap.get(r.userId);
+                return (
+                  <Badge key={r.id} variant="red" mono>
+                    {person?.displayName ?? 'Uczestnik'}{' '}
+                    {person ? `(${ROLE_SHORT_LABELS[person.primaryRole]})` : ''}
                   </Badge>
                 );
               })}
