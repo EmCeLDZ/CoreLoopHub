@@ -1,0 +1,118 @@
+import { NextResponse } from 'next/server';
+import { ASSET_FOLDERS } from '@/types';
+import {
+  MAX_DIRECT_UPLOAD_BYTES,
+  ensureDriveSubfolder,
+  getDriveAccessToken,
+  getDriveConfig,
+  initResumableDriveUpload,
+  isAllowedAssetFilename,
+  isDriveServerConfigured,
+  sanitizeDriveSegment,
+  verifyFirebaseIdToken,
+} from '@/lib/googleDriveServer';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const VALID_FOLDER_IDS = new Set<string>(ASSET_FOLDERS.map((f) => f.id));
+
+export async function POST(request: Request) {
+  if (!isDriveServerConfigured()) {
+    return NextResponse.json(
+      {
+        error:
+          'Bezpośredni upload na Dysk Google nie jest jeszcze skonfigurowany na serwerze.',
+      },
+      { status: 503 }
+    );
+  }
+
+  const authHeader = request.headers.get('authorization') ?? '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const verifiedUser = await verifyFirebaseIdToken(token);
+  if (!verifiedUser) {
+    return NextResponse.json(
+      { error: 'Wymagane zalogowanie kontem Google.' },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const body = (await request.json()) as {
+      fileName?: string;
+      mimeType?: string;
+      fileSize?: number;
+      projectSlug?: string;
+      folderId?: string;
+    };
+
+    const fileName = String(body.fileName ?? '').trim();
+    const mimeType = String(body.mimeType ?? 'application/octet-stream');
+    const fileSize = Number(body.fileSize ?? 0);
+    const projectSlug = String(body.projectSlug ?? 'ogolne');
+    const folderId = String(body.folderId ?? '');
+
+    if (!fileName || !isAllowedAssetFilename(fileName)) {
+      return NextResponse.json(
+        {
+          error:
+            'Niedozwolone rozszerzenie pliku. Akceptujemy pliki graficzne, 3D, audio, wideo, archiwa ZIP/7Z, PDF oraz pliki projektowe silnika.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!VALID_FOLDER_IDS.has(folderId)) {
+      return NextResponse.json(
+        { error: 'Nieprawidłowy folder docelowy.' },
+        { status: 400 }
+      );
+    }
+
+    if (!Number.isFinite(fileSize) || fileSize <= 0 || fileSize > MAX_DIRECT_UPLOAD_BYTES) {
+      return NextResponse.json(
+        {
+          error: `Rozmiar pliku przekracza limit ${Math.round(MAX_DIRECT_UPLOAD_BYTES / (1024 * 1024 * 1024))} GB.`,
+        },
+        { status: 413 }
+      );
+    }
+
+    const cfg = getDriveConfig();
+    const accessToken = await getDriveAccessToken();
+    const projectFolderId = await ensureDriveSubfolder(
+      accessToken,
+      cfg.rootFolderId,
+      sanitizeDriveSegment(projectSlug)
+    );
+    const categoryFolderId = await ensureDriveSubfolder(
+      accessToken,
+      projectFolderId,
+      folderId
+    );
+
+    const origin = request.headers.get('origin');
+    const uploadUrl = await initResumableDriveUpload({
+      accessToken,
+      folderId: categoryFolderId,
+      fileName,
+      mimeType,
+      fileSize,
+      origin,
+    });
+
+    return NextResponse.json({ uploadUrl });
+  } catch (err) {
+    console.error('Błąd inicjacji uploadu resumable:', err);
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Nie udało się rozpocząć sesji wysyłania pliku.',
+      },
+      { status: 500 }
+    );
+  }
+}

@@ -77,10 +77,15 @@ export function AssetVault() {
 
   const [driveStatus, setDriveStatus] = useState<DriveStatusResponse>({
     configured: false,
-    maxFileSizeMb: 25,
+    maxFileSizeMb: 5120,
     allowedExtensions: [],
   });
   const [setupOpen, setSetupOpen] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{
+    percent: number;
+    uploadedBytes: number;
+    totalBytes: number;
+  } | null>(null);
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(initialProjectParam);
   const [selectedFolderId, setSelectedFolderId] = useState<'ALL' | AssetFolderId>('ALL');
@@ -210,19 +215,86 @@ export function AssetVault() {
         }
 
         const idToken = await user.getIdToken();
-        const fd = new FormData();
-        fd.append('file', fileObj);
-        fd.append('projectSlug', targetProject.slug);
-        fd.append('folderId', formFolderId);
 
-        const res = await fetch('/api/drive/upload', {
+        // 1. Inicjacja sesji Resumable Upload na serwerze (omija limit 32 MB Cloud Run!)
+        const initRes = await fetch('/api/drive/init-upload', {
           method: 'POST',
-          headers: { Authorization: `Bearer ${idToken}` },
-          body: fd,
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            fileName: fileObj.name,
+            mimeType: fileObj.type || 'application/octet-stream',
+            fileSize: fileObj.size,
+            projectSlug: targetProject.slug,
+            folderId: formFolderId,
+          }),
         });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Błąd uploadu na Dysk Google.');
+        const initData = await initRes.json();
+        if (!initRes.ok || !initData.uploadUrl) {
+          throw new Error(initData.error || 'Nie udało się rozpocząć sesji uploadu.');
+        }
+
+        // 2. Bezpośrednie wysyłanie w paczkach po 8 MB na Google Drive z paskiem postępu
+        const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB (wielokrotność 256 KiB)
+        const totalBytes = fileObj.size;
+        let offset = 0;
+        let driveUploadedId = '';
+        setUploadProgress({ percent: 0, uploadedBytes: 0, totalBytes });
+
+        while (offset < totalBytes) {
+          const end = Math.min(offset + CHUNK_SIZE, totalBytes);
+          const chunk = fileObj.slice(offset, end);
+
+          const chunkRes = await fetch(initData.uploadUrl, {
+            method: 'PUT',
+            headers: {
+              'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}`,
+              'Content-Type': fileObj.type || 'application/octet-stream',
+            },
+            body: chunk,
+          });
+
+          if (chunkRes.status === 308) {
+            offset = end;
+            setUploadProgress({
+              percent: Math.round((offset / totalBytes) * 100),
+              uploadedBytes: offset,
+              totalBytes,
+            });
+          } else if (chunkRes.ok) {
+            const doneJson = (await chunkRes.json()) as { id?: string };
+            driveUploadedId = doneJson.id ?? '';
+            offset = totalBytes;
+            setUploadProgress({
+              percent: 100,
+              uploadedBytes: totalBytes,
+              totalBytes,
+            });
+          } else {
+            throw new Error(
+              `Błąd wysyłania fragmentu pliku do Google Drive (HTTP ${chunkRes.status}).`
+            );
+          }
+        }
+
+        if (!driveUploadedId) {
+          throw new Error('Google Drive nie zwrócił identyfikatora wysłanego pliku.');
+        }
+
+        // 3. Ustawienie uprawnienia tylko do odczytu po linku i pobranie metadanych
+        const finRes = await fetch('/api/drive/finalize-upload', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ driveFileId: driveUploadedId }),
+        });
+        const data = await finRes.json();
+        if (!finRes.ok) {
+          throw new Error(data.error || 'Błąd finalizacji pliku na Dysku Google.');
         }
 
         finalUrl = data.fileUrl;
@@ -279,6 +351,7 @@ export function AssetVault() {
       );
     } finally {
       setSubmitting(false);
+      setUploadProgress(null);
     }
   };
 
@@ -346,7 +419,7 @@ export function AssetVault() {
             </div>
             <p className="mt-0.5 text-xs text-slate-400">
               {driveStatus.configured
-                ? `Pliki trafiają automatycznie do struktury folderów <projekt>/<kategoria> na Twoim Dysku Google (limit ${driveStatus.maxFileSizeMb} MB / plik przez stronę).`
+                ? `Bezpośredni Resumable Upload prosto na Twój Dysk Google do <projekt>/<kategoria> (limit ${Math.round(driveStatus.maxFileSizeMb / 1024)} GB / plik, bez obciążania serwera).`
                 : 'Dodawanie assetów przez linki (Google Drive / Fab / itch) działa od razu. Aby włączyć bezpośredni drag & drop na Twój Dysk 1 TB, ustaw 4 sekrety GOOGLE_DRIVE_*.'}
             </p>
           </div>
@@ -661,12 +734,14 @@ export function AssetVault() {
           )}
 
           {uploadMode === 'drive_upload' ? (
-            <div>
+            <div className="space-y-3">
               <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                Wybierz plik (max {driveStatus.maxFileSizeMb} MB)
+                Wybierz plik (Resumable Upload — max{' '}
+                {Math.round(driveStatus.maxFileSizeMb / 1024)} GB)
               </label>
               <input
                 type="file"
+                disabled={submitting}
                 onChange={(e) => {
                   const chosen = e.target.files?.[0] ?? null;
                   setFileObj(chosen);
@@ -674,8 +749,30 @@ export function AssetVault() {
                     setFormName(chosen.name);
                   }
                 }}
-                className="w-full rounded-lg border border-dashed border-slate-700 bg-[#0b0e14] p-4 text-xs text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700"
+                className="w-full rounded-lg border border-dashed border-slate-700 bg-[#0b0e14] p-4 text-xs text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700 disabled:opacity-50"
               />
+              {uploadProgress && (
+                <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#0b0e14] p-3">
+                  <div className="flex items-center justify-between font-mono text-xs">
+                    <span style={{ color: 'var(--cl-accent)' }}>
+                      Wysyłanie na 1 TB Drive... {uploadProgress.percent}%
+                    </span>
+                    <span className="text-slate-400">
+                      {formatBytesPL(uploadProgress.uploadedBytes)} /{' '}
+                      {formatBytesPL(uploadProgress.totalBytes)}
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-full rounded-full transition-all duration-200"
+                      style={{
+                        width: `${uploadProgress.percent}%`,
+                        backgroundColor: 'var(--cl-accent)',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div>

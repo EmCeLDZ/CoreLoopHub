@@ -1,4 +1,4 @@
-export const MAX_DIRECT_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
+export const MAX_DIRECT_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB (resumable direct upload)
 
 export const ALLOWED_ASSET_EXTENSIONS = [
   '.png',
@@ -248,5 +248,104 @@ export async function uploadBufferToDrive(params: {
     name: uploaded.name || safeFileName,
     mimeType: uploaded.mimeType || mimeType || 'application/octet-stream',
     fileSizeBytes: uploaded.size ? Number(uploaded.size) : buffer.byteLength,
+  };
+}
+
+export async function initResumableDriveUpload(params: {
+  accessToken: string;
+  folderId: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  origin?: string | null;
+}): Promise<string> {
+  const { accessToken, folderId, fileName, mimeType, fileSize, origin } = params;
+  const safeFileName = sanitizeDriveSegment(fileName);
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    'Content-Type': 'application/json; charset=UTF-8',
+    'X-Upload-Content-Type': mimeType || 'application/octet-stream',
+    'X-Upload-Content-Length': String(fileSize),
+  };
+  if (origin) {
+    headers.Origin = origin;
+  }
+
+  const res = await fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink,mimeType,size',
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: safeFileName,
+        parents: [folderId],
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Nie udało się rozpocząć sesji uploadu Google Drive: ${errText}`);
+  }
+
+  const uploadUrl = res.headers.get('location');
+  if (!uploadUrl) {
+    throw new Error('Brak nagłówka Location (uploadUrl) w odpowiedzi Google Drive.');
+  }
+  return uploadUrl;
+}
+
+export async function finalizeDriveFilePermissions(
+  accessToken: string,
+  driveFileId: string
+): Promise<{
+  driveFileId: string;
+  fileUrl: string;
+  name: string;
+  mimeType: string;
+  fileSizeBytes: number;
+}> {
+  await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}/permissions`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        role: 'reader',
+        type: 'anyone',
+      }),
+    }
+  );
+
+  const metaRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(driveFileId)}?fields=id,name,webViewLink,mimeType,size`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    }
+  );
+
+  if (!metaRes.ok) {
+    throw new Error('Nie udało się pobrać metadanych wysłanego pliku z Dysku Google.');
+  }
+
+  const meta = (await metaRes.json()) as {
+    id: string;
+    name: string;
+    webViewLink?: string;
+    mimeType?: string;
+    size?: string;
+  };
+
+  return {
+    driveFileId: meta.id,
+    fileUrl: meta.webViewLink || `https://drive.google.com/file/d/${meta.id}/view`,
+    name: meta.name,
+    mimeType: meta.mimeType || 'application/octet-stream',
+    fileSizeBytes: meta.size ? Number(meta.size) : 0,
   };
 }
