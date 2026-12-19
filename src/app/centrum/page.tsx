@@ -28,6 +28,7 @@ import { CharacterModal } from '@/components/character/CharacterModal';
 import { MentoringBoard } from '@/components/centrum/MentoringBoard';
 import { LiveRosterMatrix } from '@/components/centrum/LiveRosterMatrix';
 import { OnboardingChecklist } from '@/components/centrum/OnboardingChecklist';
+import { XpProgressPanel } from '@/components/centrum/XpProgressPanel';
 
 type CentrumTab = 'cockpit' | 'mentoring' | 'roster';
 
@@ -195,7 +196,12 @@ function CentrumContent() {
       </div>
 
       {activeTab === 'cockpit' && (
-        <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6">
+          <XpProgressPanel
+            currentProfile={currentProfile}
+            onInspectUser={setInspectedUser}
+          />
+          <div className="grid gap-6 lg:grid-cols-12">
           {/* Moje zadania w toku */}
           <div className="space-y-6 lg:col-span-7">
             <Card className="space-y-4">
@@ -435,6 +441,7 @@ function CentrumContent() {
                 </div>
               )}
             </Card>
+          </div>
           </div>
         </div>
       )}

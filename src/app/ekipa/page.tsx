@@ -11,6 +11,7 @@ import {
 } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
+import { calculateUserXp } from '@/lib/xpSystem';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -21,7 +22,17 @@ import { CharacterModal } from '@/components/character/CharacterModal';
 
 export default function EkipaPage() {
   const { user, loading: authLoading, isDemoMode, signInWithGoogle } = useAuth();
-  const { users, projects, projectMembers, loading } = useData();
+  const {
+    users,
+    projects,
+    projectMembers,
+    tasks,
+    assets,
+    mentorships,
+    pollVotes,
+    eventRsvps,
+    loading,
+  } = useData();
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
@@ -300,6 +311,13 @@ export default function EkipaPage() {
               key={member.uid}
               profile={member}
               projects={getUserProjects(member.uid)}
+              xpInfo={calculateUserXp(member, {
+                tasks,
+                assets,
+                mentorships,
+                pollVotes,
+                eventRsvps,
+              })}
               compact
               showRadar={false}
               onClick={() => setSelectedUser(member)}

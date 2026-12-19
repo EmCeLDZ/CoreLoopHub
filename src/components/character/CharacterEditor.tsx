@@ -18,6 +18,7 @@ import {
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { sanitizeSafeUrl } from '@/lib/utils';
+import { calculateUserXp } from '@/lib/xpSystem';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CharacterCard } from '@/components/character/CharacterCard';
@@ -36,7 +37,16 @@ const STAT_CONFIG: { key: keyof CharacterStats; label: string; hint: string }[] 
 ];
 
 export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
-  const { saveProfile, projects, projectMembers } = useData();
+  const {
+    saveProfile,
+    projects,
+    projectMembers,
+    tasks,
+    assets,
+    mentorships,
+    pollVotes,
+    eventRsvps,
+  } = useData();
   const { showToast } = useToast();
 
   const [form, setForm] = useState<UserProfile>(initialProfile);
@@ -50,6 +60,13 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
   const userProjects = projects.filter((proj) =>
     projectMembers.some((m) => m.projectId === proj.id && m.userId === form.uid)
   );
+  const xpInfo = calculateUserXp(form, {
+    tasks,
+    assets,
+    mentorships,
+    pollVotes,
+    eventRsvps,
+  });
 
   const toggleSecondaryRole = (role: GameRole) => {
     if (role === form.primaryRole) return;
@@ -695,7 +712,13 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
             </span>
             <span className="font-mono text-xs text-slate-500">RPG Sheet v1.0</span>
           </div>
-          <CharacterCard profile={form} projects={userProjects} compact={false} showRadar />
+          <CharacterCard
+            profile={form}
+            projects={userProjects}
+            xpInfo={xpInfo}
+            compact={false}
+            showRadar
+          />
         </div>
       </div>
     </div>

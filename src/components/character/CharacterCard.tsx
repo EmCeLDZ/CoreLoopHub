@@ -5,10 +5,12 @@ import { Card } from '@/components/ui/Card';
 import { StatsRadarChart } from '@/components/character/StatsRadarChart';
 import { ROLE_SHORT_LABELS, type Project, type UserProfile } from '@/types';
 import { cn, sanitizeSafeUrl } from '@/lib/utils';
+import type { UserXpSummary } from '@/lib/xpSystem';
 
 interface CharacterCardProps {
   profile: UserProfile;
   projects?: Project[];
+  xpInfo?: UserXpSummary;
   compact?: boolean;
   showRadar?: boolean;
   onClick?: () => void;
@@ -26,6 +28,7 @@ const STAT_LABELS: { key: keyof UserProfile['stats']; label: string }[] = [
 export function CharacterCard({
   profile,
   projects = [],
+  xpInfo,
   compact = false,
   showRadar = true,
   onClick,
@@ -81,10 +84,37 @@ export function CharacterCard({
               <Badge variant="slate" mono>
                 {profile.experienceLevel}
               </Badge>
+              {xpInfo && (
+                <Badge variant="sky" mono>
+                  LVL {xpInfo.level} • {xpInfo.title}
+                </Badge>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      {xpInfo && (
+        <div className="space-y-1 rounded-xl border border-slate-800/80 bg-[#0b0e14]/70 px-3 py-2">
+          <div className="flex items-center justify-between font-mono text-[10px] text-slate-400">
+            <span>
+              LVL {xpInfo.level} ({xpInfo.totalXp} XP)
+            </span>
+            <span style={{ color: 'var(--cl-accent)' }}>
+              {xpInfo.progressPct}% do LVL {xpInfo.level + 1}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${xpInfo.progressPct}%`,
+                backgroundColor: 'var(--cl-accent)',
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="space-y-1.5">
         <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
