@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Database, FolderKanban, Lightbulb, Plus } from 'lucide-react';
 import type { GameRole, Project, ProjectStatus } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -23,8 +23,10 @@ const STATUS_FILTERS: ('ALL' | ProjectStatus)[] = [
   'Ukończony',
 ];
 
-export default function ProjektyPage() {
+function ProjektyContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
   const { user, profile, isAdmin, signInWithGoogle } = useAuth();
   const {
     projects,
@@ -35,11 +37,20 @@ export default function ProjektyPage() {
     addProject,
     joinProjectTeam,
     leaveProjectTeam,
+    moveProjectToPitch,
     runSeedDatabase,
   } = useData();
   const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'projects' | 'pitches'>('projects');
+  const [activeTab, setActiveTab] = useState<'projects' | 'pitches'>(
+    tabParam === 'pitches' ? 'pitches' : 'projects'
+  );
+
+  useEffect(() => {
+    if (tabParam === 'pitches') {
+      setActiveTab('pitches');
+    }
+  }, [tabParam]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>('ALL');
   const [modalProject, setModalProject] = useState<Project | null>(null);
   const [modalMode, setModalMode] = useState<'join' | 'leave'>('join');
@@ -189,8 +200,14 @@ export default function ProjektyPage() {
               members={projectMembers}
               tasks={tasks}
               currentUserId={user?.uid}
+              isAdmin={isAdmin}
               onJoinClick={handleJoinClick}
               onLeaveClick={handleLeaveClick}
+              onMoveToPitch={(proj) => {
+                if (user) {
+                  void moveProjectToPitch(proj, user.uid);
+                }
+              }}
             />
           ))}
         </div>
@@ -219,5 +236,19 @@ export default function ProjektyPage() {
         onCreate={addProject}
       />
     </div>
+  );
+}
+
+export default function ProjektyPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-slate-400">
+          Ładowanie Tablicy Projektów...
+        </div>
+      }
+    >
+      <ProjektyContent />
+    </Suspense>
   );
 }

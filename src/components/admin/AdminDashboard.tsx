@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Database,
   FolderKanban,
+  Lightbulb,
   ShieldCheck,
   Trash2,
   Unlock,
@@ -22,7 +23,7 @@ import { CreateProjectModal } from '@/components/projects/CreateProjectModal';
 import type { AppRole, ProjectStatus } from '@/types';
 
 export function AdminDashboard() {
-  const { isAdmin, isDemoMode } = useAuth();
+  const { isAdmin, isDemoMode, user } = useAuth();
   const {
     users,
     projects,
@@ -35,6 +36,7 @@ export function AdminDashboard() {
     addProject,
     editProject,
     removeProject,
+    moveProjectToPitch,
     toggleClosePoll,
     removePoll,
     removeEvent,
@@ -274,6 +276,17 @@ export function AdminDashboard() {
                   <option value="Wstrzymany">Wstrzymany</option>
                   <option value="Ukończony">Ukończony</option>
                 </select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    moveProjectToPitch(proj, user?.uid || 'admin')
+                  }
+                  title="Przenieś projekt na Giełdę Pomysłów do głosowania"
+                >
+                  <Lightbulb className="h-3.5 w-3.5" />
+                  Na Giełdę
+                </Button>
                 <Button
                   variant="danger"
                   size="sm"

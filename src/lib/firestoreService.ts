@@ -391,10 +391,11 @@ export async function seedCoreStarterData(
   const firestore = requireDb();
 
   if (!forceOverwrite) {
-    const existingSnap = await getDocs(
-      query(collection(firestore, 'projects'), limit(1))
-    );
-    if (!existingSnap.empty) {
+    const [existingProjects, existingPitches] = await Promise.all([
+      getDocs(query(collection(firestore, 'projects'), limit(1))),
+      getDocs(query(collection(firestore, 'projectPitches'), limit(1))),
+    ]);
+    if (!existingProjects.empty || !existingPitches.empty) {
       return 0;
     }
   }

@@ -1,11 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   Box,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Clock,
   ExternalLink,
   FolderArchive,
@@ -13,10 +16,12 @@ import {
   Handshake,
   HeartOff,
   LayoutDashboard,
+  Lightbulb,
   MessageSquareHeart,
   Scale,
   ShieldCheck,
   Sparkles,
+  Trophy,
   UserPlus,
 } from 'lucide-react';
 import { DISCORD_URL, ROLE_SHORT_LABELS } from '@/types';
@@ -73,9 +78,38 @@ const WORKFLOW_STEPS = [
 export default function HomePage() {
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
-  const { projects, projectMembers, tasks, users, mentorships } = useData();
+  const {
+    projects,
+    projectMembers,
+    tasks,
+    users,
+    mentorships,
+    projectPitches,
+    pitchVotes,
+    toggleVoteOnPitch,
+  } = useData();
+  const pitchCarouselRef = useRef<HTMLDivElement>(null);
+
   const openTasksCount = tasks.filter((t) => t.status === 'todo').length;
   const activeMentorships = mentorships.filter((m) => m.status === 'active').length;
+
+  const rankedVotingPitches = useMemo(() => {
+    return projectPitches
+      .filter((p) => p.status === 'voting')
+      .map((pitch) => {
+        const votes = pitchVotes.filter((v) => v.pitchId === pitch.id);
+        const myVote = user ? votes.some((v) => v.userId === user.uid) : false;
+        return { pitch, voteCount: votes.length, myVote };
+      })
+      .sort((a, b) => b.voteCount - a.voteCount);
+  }, [projectPitches, pitchVotes, user]);
+
+  const scrollCarousel = (dir: -1 | 1) => {
+    pitchCarouselRef.current?.scrollBy({
+      left: dir * 380,
+      behavior: 'smooth',
+    });
+  };
 
   const handleCharacterCta = async () => {
     if (user) {
@@ -336,15 +370,179 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Podgląd 3 startowych koncepcji Cyklu #1 */}
+      {/* Karuzela Giełdy Pomysłów z głosowaniem na żywo */}
+      <section className="border-b border-slate-800/80 bg-[#0b0f18] py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-2">
+              <span
+                className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-widest"
+                style={{ color: 'var(--cl-accent)' }}
+              >
+                <Lightbulb className="h-3.5 w-3.5" />
+                Giełda Pomysłów • Głosowanie na żywo
+              </span>
+              <h2 className="text-2xl font-bold text-white sm:text-3xl">
+                Przewiń koncepcje i zagłosuj na kolejną grę
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {rankedVotingPitches.length > 2 && (
+                <div className="hidden items-center gap-1.5 sm:flex">
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel(-1)}
+                    className="rounded-lg border border-slate-800 bg-[var(--cl-bg-surface)] p-2 text-slate-300 transition-colors hover:border-[var(--cl-accent)] hover:text-white"
+                    aria-label="Przewiń w lewo"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollCarousel(1)}
+                    className="rounded-lg border border-slate-800 bg-[var(--cl-bg-surface)] p-2 text-slate-300 transition-colors hover:border-[var(--cl-accent)] hover:text-white"
+                    aria-label="Przewiń w prawo"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+              <Link href="/projekty?tab=pitches">
+                <Button variant="primary" size="sm">
+                  Zgłoś pomysł / Giełda ({rankedVotingPitches.length})
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {rankedVotingPitches.length === 0 ? (
+            <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  Giełda czeka na kolejne pomysły społeczności
+                </h3>
+                <p className="mt-1 text-sm text-slate-400">
+                  Masz pomysł na małą, grywalną pętlę 30 sekund? Wrzuć go do głosowania w 60 sekund.
+                </p>
+              </div>
+              <Link href="/projekty?tab=pitches">
+                <Button variant="outline" size="sm">
+                  Otwórz Giełdę Pomysłów
+                </Button>
+              </Link>
+            </Card>
+          ) : (
+            <div
+              ref={pitchCarouselRef}
+              className="flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 pt-1"
+            >
+              {rankedVotingPitches.map(({ pitch, voteCount, myVote }, idx) => (
+                <Card
+                  key={pitch.id}
+                  glow
+                  className="flex w-[310px] shrink-0 snap-start flex-col justify-between gap-4 sm:w-[370px]"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {idx < 3 && voteCount > 0 && (
+                          <Badge variant="amber" mono>
+                            <Trophy className="h-3 w-3" />#{idx + 1} TOP
+                          </Badge>
+                        )}
+                        <Badge variant="sky" mono>
+                          {pitch.engine}
+                        </Badge>
+                        <Badge variant="slate" mono>
+                          {pitch.perspective} • {pitch.scopeLevel}
+                        </Badge>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) {
+                            void signInWithGoogle();
+                            return;
+                          }
+                          void toggleVoteOnPitch(pitch.id, user.uid, myVote);
+                        }}
+                        className={`flex shrink-0 items-center gap-1 rounded-xl border px-3 py-1.5 font-mono text-xs font-bold transition-all ${
+                          myVote
+                            ? 'border-[var(--cl-accent)] bg-[rgb(var(--cl-accent-rgb)/0.2)] text-white shadow'
+                            : 'border-slate-700 bg-[#0b0e14] text-slate-300 hover:border-[var(--cl-accent)] hover:text-white'
+                        }`}
+                        title={
+                          user
+                            ? myVote
+                              ? 'Cofnij głos'
+                              : 'Zagłosuj na pomysł'
+                            : 'Zaloguj się, aby zagłosować'
+                        }
+                      >
+                        <ChevronUp className="h-4 w-4" />
+                        {voteCount}
+                      </button>
+                    </div>
+
+                    <div>
+                      <h3 className="text-lg font-bold text-white">{pitch.title}</h3>
+                      <p className="mt-1 line-clamp-2 text-sm text-slate-300 leading-relaxed">
+                        {pitch.tagline}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-800 bg-[#0b0e14] p-2.5 text-xs text-slate-400">
+                      <span
+                        className="mb-1 block font-mono text-[10px] uppercase tracking-wider"
+                        style={{ color: 'var(--cl-accent)' }}
+                      >
+                        Pętla 30s
+                      </span>
+                      <p className="line-clamp-2">{pitch.coreLoopSteps.join(' → ')}</p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1">
+                      {pitch.neededRoles.slice(0, 4).map((r) => (
+                        <Badge key={r} variant="slate" mono>
+                          {ROLE_SHORT_LABELS[r] ?? r}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs">
+                    <span className="truncate text-slate-400">
+                      {pitch.genre}
+                    </span>
+                    <Link
+                      href="/projekty?tab=pitches"
+                      className="inline-flex items-center gap-1 font-mono font-semibold hover:underline"
+                      style={{ color: 'var(--cl-accent)' }}
+                    >
+                      Szczegóły
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Podgląd aktywnych projektów */}
+      {projects.length > 0 && (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
-            <span className="font-mono text-xs uppercase tracking-widest text-sky-400">
-              Cykl #1 • Koncepcje Startowe
+            <span className="font-mono text-xs uppercase tracking-widest text-emerald-400">
+              Aktywne Projekty w Produkcji
             </span>
             <h2 className="text-2xl font-bold text-white sm:text-3xl">
-              3 projekty zaprojektowane tak, żeby realnie je dowieźć
+              Gry, nad którymi ekipa aktualnie pracuje
             </h2>
           </div>
           <Link href="/projekty">
@@ -408,6 +606,7 @@ export default function HomePage() {
           })}
         </div>
       </section>
+      )}
     </div>
   );
 }

@@ -119,6 +119,7 @@ interface DataContextValue {
     currentlyVoted: boolean
   ) => Promise<boolean>;
   promotePitchToProject: (pitch: ProjectPitch) => Promise<boolean>;
+  moveProjectToPitch: (project: Project, authorId: string) => Promise<boolean>;
   runSeedDatabase: (forceOverwrite?: boolean) => Promise<void>;
 }
 
@@ -237,6 +238,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         },
         handleSnapError('retrospectives')
       ),
+      onSnapshot(
+        fs.getCollectionRef('projectPitches'),
+        (snap) => {
+          setProjectPitches(snap.docs.map((d) => d.data() as ProjectPitch));
+        },
+        handleSnapError('projectPitches')
+      ),
+      onSnapshot(
+        fs.getCollectionRef('pitchVotes'),
+        (snap) => {
+          setPitchVotes(snap.docs.map((d) => d.data() as PitchVote));
+        },
+        handleSnapError('pitchVotes')
+      ),
     ];
 
     if (user) {
@@ -275,20 +290,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             setAssets(snap.docs.map((d) => d.data() as AssetItem));
           },
           handleSnapError('assets')
-        ),
-        onSnapshot(
-          fs.getCollectionRef('projectPitches'),
-          (snap) => {
-            setProjectPitches(snap.docs.map((d) => d.data() as ProjectPitch));
-          },
-          handleSnapError('projectPitches')
-        ),
-        onSnapshot(
-          fs.getCollectionRef('pitchVotes'),
-          (snap) => {
-            setPitchVotes(snap.docs.map((d) => d.data() as PitchVote));
-          },
-          handleSnapError('pitchVotes')
         )
       );
     } else {
@@ -297,8 +298,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setEventRsvps([]);
       setMentorships([]);
       setAssets([]);
-      setProjectPitches([]);
-      setPitchVotes([]);
     }
 
     return () => {
@@ -747,6 +746,41 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [projects, wrapWrite]
   );
 
+  const moveProjectToPitch = useCallback(
+    async (project: Project, authorId: string) => {
+      const nowIso = new Date().toISOString();
+      const pitch: ProjectPitch = {
+        id: `pitch-${project.slug}`,
+        authorId,
+        title: project.title.slice(0, 80),
+        tagline: (project.tagline || project.description).slice(0, 180),
+        genre: project.genre,
+        perspective: project.perspective,
+        engine: project.engine,
+        scopeLevel: project.scopeLevel,
+        coreLoopSteps:
+          project.coreLoopSteps.length >= 2
+            ? project.coreLoopSteps.slice(0, 5)
+            : ['Wejdź do gry', 'Wykonaj główną pętlę i wróć z wynikiem'],
+        whyWeShipIt: (
+          project.whyWeShipIt ||
+          'Mały, zamknięty zakres dopasowany pod krótki cykl.'
+        ).slice(0, 400),
+        neededRoles: project.neededRoles,
+        status: 'voting',
+        createdAt: project.createdAt || nowIso,
+        updatedAt: nowIso,
+      };
+
+      const ok = await wrapWrite(async () => {
+        await fs.upsertProjectPitch(pitch);
+        await fs.deleteProject(project.id);
+      }, `Przeniesiono „${project.title}” na Giełdę Pomysłów`);
+      return ok;
+    },
+    [wrapWrite]
+  );
+
   useEffect(() => {
     if (
       !isFirebaseConfigured ||
@@ -755,6 +789,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       !user ||
       !isAdmin ||
       projects.length > 0 ||
+      projectPitches.length > 0 ||
       autoSeedAttempted.current
     ) {
       return;
@@ -773,7 +808,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       .catch((err) => {
         console.error('Automatyczne zasilenie projektów nie powiodło się:', err);
       });
-  }, [authLoading, loading, user, isAdmin, projects.length, showToast]);
+  }, [
+    authLoading,
+    loading,
+    user,
+    isAdmin,
+    projects.length,
+    projectPitches.length,
+    showToast,
+  ]);
 
   const runSeedDatabase = useCallback(
     async (forceOverwrite = false) => {
@@ -858,6 +901,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         removePitch,
         toggleVoteOnPitch,
         promotePitchToProject,
+        moveProjectToPitch,
         runSeedDatabase,
       }}
     >

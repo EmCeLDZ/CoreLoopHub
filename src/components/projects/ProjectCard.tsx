@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, LogOut, UserPlus, Users } from 'lucide-react';
+import { ArrowRight, Lightbulb, LogOut, UserPlus, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -13,8 +13,10 @@ interface ProjectCardProps {
   members: ProjectMember[];
   tasks: TaskItem[];
   currentUserId?: string;
+  isAdmin?: boolean;
   onJoinClick: (project: Project) => void;
   onLeaveClick: (project: Project) => void;
+  onMoveToPitch?: (project: Project) => void;
 }
 
 export function ProjectCard({
@@ -22,8 +24,10 @@ export function ProjectCard({
   members,
   tasks,
   currentUserId,
+  isAdmin = false,
   onJoinClick,
   onLeaveClick,
+  onMoveToPitch,
 }: ProjectCardProps) {
   const [leavingConfirm, setLeavingConfirm] = useState(false);
 
@@ -50,9 +54,22 @@ export function ProjectCard({
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <Badge variant={statusVariant}>{project.status}</Badge>
-          <Badge variant="slate" mono>
-            Scope: {project.scopeLevel}
-          </Badge>
+          <div className="flex items-center gap-1.5">
+            <Badge variant="slate" mono>
+              Scope: {project.scopeLevel}
+            </Badge>
+            {isAdmin && onMoveToPitch && (
+              <button
+                type="button"
+                onClick={() => onMoveToPitch(project)}
+                title="Przenieś ten projekt do Giełdy Pomysłów (głosowanie)"
+                className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300 transition-colors hover:bg-amber-500/20"
+              >
+                <Lightbulb className="h-3 w-3" />
+                Na Giełdę
+              </button>
+            )}
+          </div>
         </div>
 
         <div>
