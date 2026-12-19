@@ -5,13 +5,14 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
-  ChevronUp,
+  Check,
   Lightbulb,
   LogIn,
   Pencil,
   Rocket,
   Search,
   ShieldCheck,
+  ThumbsUp,
   Trash2,
   Trophy,
 } from 'lucide-react';
@@ -241,46 +242,53 @@ export function PitchArena() {
                     : ''
                 }`}
               >
-                <div className="flex gap-4">
-                  {/* Przycisk głosowania ▲ */}
-                  <button
-                    type="button"
-                    disabled={isPromoted || !user}
-                    onClick={() =>
-                      user && toggleVoteOnPitch(pitch.id, user.uid, myVote)
-                    }
-                    className={`flex h-20 w-16 shrink-0 flex-col items-center justify-center rounded-xl border font-mono transition-all ${
-                      myVote
-                        ? 'border-[var(--cl-accent)] bg-[rgb(var(--cl-accent-rgb)/0.2)] text-white shadow-md'
-                        : 'border-slate-700 bg-[#0b0e14] text-slate-300 hover:border-[var(--cl-accent)] hover:text-white'
-                    } disabled:cursor-default disabled:opacity-60`}
-                    title={myVote ? 'Cofnij głos' : 'Zagłosuj na ten pomysł'}
-                  >
-                    <ChevronUp className="h-5 w-5" />
-                    <span className="text-lg font-extrabold leading-none">
-                      {voteCount}
-                    </span>
-                  </button>
-
+                <div className="space-y-3">
                   {/* Treść pitcha */}
-                  <div className="min-w-0 flex-1 space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {isPromoted ? (
-                        <Badge variant="emerald" mono>
-                          <Rocket className="h-3 w-3" />
-                          AWANSOWANY
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isPromoted ? (
+                          <Badge variant="emerald" mono>
+                            <Rocket className="h-3 w-3" />
+                            AWANSOWANY
+                          </Badge>
+                        ) : idx < 3 && voteCount > 0 ? (
+                          <Badge variant="amber" mono>
+                            <Trophy className="h-3 w-3" />#{idx + 1} TOP
+                          </Badge>
+                        ) : null}
+                        <Badge variant="sky" mono>
+                          {pitch.engine}
                         </Badge>
-                      ) : idx < 3 && voteCount > 0 ? (
-                        <Badge variant="amber" mono>
-                          <Trophy className="h-3 w-3" />#{idx + 1} TOP
+                        <Badge variant="slate" mono>
+                          {pitch.perspective} • {pitch.scopeLevel}
                         </Badge>
-                      ) : null}
-                      <Badge variant="sky" mono>
-                        {pitch.engine}
-                      </Badge>
-                      <Badge variant="slate" mono>
-                        {pitch.perspective} • {pitch.scopeLevel}
-                      </Badge>
+                      </div>
+
+                      {/* Wyraźny przycisk głosowania */}
+                      <button
+                        type="button"
+                        disabled={isPromoted || !user}
+                        onClick={() =>
+                          user && toggleVoteOnPitch(pitch.id, user.uid, myVote)
+                        }
+                        className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
+                          myVote
+                            ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-md hover:bg-emerald-500/30'
+                            : 'border-[rgb(var(--cl-accent-rgb)/0.45)] bg-[rgb(var(--cl-accent-rgb)/0.12)] text-white hover:bg-[rgb(var(--cl-accent-rgb)/0.24)]'
+                        } disabled:cursor-default disabled:opacity-60`}
+                        title={myVote ? 'Kliknij, aby cofnąć głos' : 'Kliknij, aby zagłosować'}
+                      >
+                        {myVote ? (
+                          <Check className="h-4 w-4 text-emerald-300" />
+                        ) : (
+                          <ThumbsUp className="h-4 w-4" style={{ color: 'var(--cl-accent)' }} />
+                        )}
+                        <span>{myVote ? 'Zagłosowano' : 'Zagłosuj'}</span>
+                        <span className="rounded-md bg-black/35 px-1.5 py-0.5 font-mono text-xs font-bold">
+                          {voteCount}
+                        </span>
+                      </button>
                     </div>
 
                     <div>

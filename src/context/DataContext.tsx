@@ -685,7 +685,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     (pitchId: string, userId: string, currentlyVoted: boolean) =>
       wrapWrite(
         () => fs.togglePitchVoteDoc(pitchId, userId, currentlyVoted),
-        currentlyVoted ? 'Cofnięto głos' : 'Oddano głos na pomysł! (+10 XP)'
+        currentlyVoted ? 'Cofnięto głos' : 'Oddano głos na pomysł'
       ),
     [wrapWrite]
   );

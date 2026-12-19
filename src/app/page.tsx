@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   Box,
+  Check,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Clock,
   ExternalLink,
   FolderArchive,
@@ -21,6 +21,7 @@ import {
   Scale,
   ShieldCheck,
   Sparkles,
+  ThumbsUp,
   Trophy,
   UserPlus,
 } from 'lucide-react';
@@ -475,21 +476,28 @@ export default function HomePage() {
                           }
                           void toggleVoteOnPitch(pitch.id, user.uid, myVote);
                         }}
-                        className={`flex shrink-0 items-center gap-1 rounded-xl border px-3 py-1.5 font-mono text-xs font-bold transition-all ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
                           myVote
-                            ? 'border-[var(--cl-accent)] bg-[rgb(var(--cl-accent-rgb)/0.2)] text-white shadow'
-                            : 'border-slate-700 bg-[#0b0e14] text-slate-300 hover:border-[var(--cl-accent)] hover:text-white'
+                            ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow hover:bg-emerald-500/30'
+                            : 'border-[rgb(var(--cl-accent-rgb)/0.45)] bg-[rgb(var(--cl-accent-rgb)/0.12)] text-white hover:bg-[rgb(var(--cl-accent-rgb)/0.24)]'
                         }`}
                         title={
                           user
                             ? myVote
-                              ? 'Cofnij głos'
-                              : 'Zagłosuj na pomysł'
+                              ? 'Kliknij, aby cofnąć głos'
+                              : 'Kliknij, aby zagłosować'
                             : 'Zaloguj się, aby zagłosować'
                         }
                       >
-                        <ChevronUp className="h-4 w-4" />
-                        {voteCount}
+                        {myVote ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-300" />
+                        ) : (
+                          <ThumbsUp className="h-3.5 w-3.5" style={{ color: 'var(--cl-accent)' }} />
+                        )}
+                        <span>{myVote ? 'Twój głos' : 'Zagłosuj'}</span>
+                        <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-xs font-bold">
+                          {voteCount}
+                        </span>
                       </button>
                     </div>
 
