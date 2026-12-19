@@ -84,6 +84,7 @@ export function AssetVault() {
     uploadedBytes: number;
     totalBytes: number;
   } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(initialProjectParam);
   const [selectedFolderId, setSelectedFolderId] = useState<'ALL' | AssetFolderId>('ALL');
@@ -168,6 +169,7 @@ export function AssetVault() {
     setFormUrl('');
     setFormDesc('');
     setFileObj(null);
+    setUploadError(null);
     setUploadMode(driveStatus.configured ? 'drive_upload' : 'external_link');
     setUploadOpen(true);
   };
@@ -183,6 +185,7 @@ export function AssetVault() {
     }
 
     setSubmitting(true);
+    setUploadError(null);
     try {
       let finalUrl = '';
       let driveFileId: string | undefined;
@@ -193,7 +196,14 @@ export function AssetVault() {
 
       if (uploadMode === 'drive_upload') {
         if (!fileObj) {
-          showToast('Wybierz plik do wysłania na Dysk Google', 'warning');
+          setUploadError('Wybierz plik do wysłania.');
+          showToast('Wybierz plik do wysłania', 'warning');
+          setSubmitting(false);
+          return;
+        }
+        if (fileObj.size <= 0) {
+          setUploadError('Wybrany plik jest pusty (0 B). Wybierz plik z zawartością.');
+          showToast('Wybrany plik jest pusty (0 B)', 'warning');
           setSubmitting(false);
           return;
         }
@@ -272,8 +282,9 @@ export function AssetVault() {
               totalBytes,
             });
           } else {
+            const driveErr = await chunkRes.text().catch(() => '');
             throw new Error(
-              `Błąd wysyłania fragmentu pliku do Google Drive (HTTP ${chunkRes.status}).`
+              `Błąd wysyłania fragmentu pliku (HTTP ${chunkRes.status})${driveErr ? `: ${driveErr.slice(0, 160)}` : ''}`
             );
           }
         }
@@ -343,11 +354,10 @@ export function AssetVault() {
       }
     } catch (err) {
       console.error(err);
-      showToast(
-        'Nie udało się dodać assetu',
-        'error',
-        err instanceof Error ? err.message : undefined
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Nie udało się dodać assetu.';
+      setUploadError(msg);
+      showToast('Nie udało się dodać assetu', 'error', msg);
     } finally {
       setSubmitting(false);
       setUploadProgress(null);
@@ -897,6 +907,12 @@ export function AssetVault() {
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
             />
           </div>
+
+          {uploadError && (
+            <div className="rounded-xl border border-red-500/45 bg-red-950/30 p-3 text-xs text-red-200">
+              {uploadError}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setUploadOpen(false)}>
