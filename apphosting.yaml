@@ -38,3 +38,19 @@ env:
     availability:
       - BUILD
       - RUNTIME
+  - variable: GOOGLE_DRIVE_CLIENT_ID
+    secret: GOOGLE_DRIVE_CLIENT_ID
+    availability:
+      - RUNTIME
+  - variable: GOOGLE_DRIVE_CLIENT_SECRET
+    secret: GOOGLE_DRIVE_CLIENT_SECRET
+    availability:
+      - RUNTIME
+  - variable: GOOGLE_DRIVE_REFRESH_TOKEN
+    secret: GOOGLE_DRIVE_REFRESH_TOKEN
+    availability:
+      - RUNTIME
+  - variable: GOOGLE_DRIVE_ROOT_FOLDER_ID
+    secret: GOOGLE_DRIVE_ROOT_FOLDER_ID
+    availability:
+      - RUNTIME
