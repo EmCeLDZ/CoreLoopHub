@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, Save, Sparkles, X } from 'lucide-react';
+import { Plus, RotateCcw, Save, Sparkles, X } from 'lucide-react';
 import {
   AVAILABILITY_STATUSES,
   EXPERIENCE_LEVELS,
@@ -15,6 +15,7 @@ import {
   type GameRole,
   type UserProfile,
 } from '@/types';
+import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { sanitizeSafeUrl } from '@/lib/utils';
@@ -37,6 +38,7 @@ const STAT_CONFIG: { key: keyof CharacterStats; label: string; hint: string }[] 
 ];
 
 export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
+  const { user } = useAuth();
   const {
     saveProfile,
     projects,
@@ -133,7 +135,7 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
     }
     setSaving(true);
     const safeAvatar =
-      sanitizeSafeUrl(form.avatarUrl, true) || PRESET_AVATARS[0].url;
+      sanitizeSafeUrl(form.avatarUrl, true) || user?.photoURL || PRESET_AVATARS[0].url;
     await saveProfile({
       ...form,
       displayName: form.displayName.trim(),
@@ -196,34 +198,67 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-medium text-slate-300">
-              Awatar (wybierz ikonę RPG lub wklej własny URL)
-            </label>
-            <div className="mb-3 flex flex-wrap gap-2.5">
-              {PRESET_AVATARS.map((preset) => (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-medium text-slate-300">
+                Awatar (wybierz ikonę RPG, wklej własny URL lub kliknij ponownie, aby odznaczyć)
+              </label>
+              {user?.photoURL && form.avatarUrl !== user.photoURL && (
                 <button
-                  key={preset.id}
                   type="button"
-                  onClick={() => setForm({ ...form, avatarUrl: preset.url })}
-                  className={`flex items-center gap-2 rounded-lg border p-1.5 text-xs transition-all ${
-                    form.avatarUrl === preset.url
-                      ? 'border-sky-400 bg-sky-500/15 text-sky-200'
-                      : 'border-slate-800 bg-[#0b0e14] text-slate-400 hover:border-slate-700'
-                  }`}
+                  onClick={() => setForm({ ...form, avatarUrl: user.photoURL || '' })}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1 text-[11px] font-medium text-sky-300 transition-colors hover:border-sky-500/60 hover:text-sky-200"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={preset.url} alt={preset.label} className="h-7 w-7 rounded" />
-                  <span className="pr-1 font-mono">{preset.label}</span>
+                  <RotateCcw className="h-3 w-3" />
+                  Przywróć awatar Google
                 </button>
-              ))}
+              )}
             </div>
-            <input
-              type="url"
-              value={form.avatarUrl}
-              onChange={(e) => setForm({ ...form, avatarUrl: e.target.value })}
-              placeholder="https://..."
-              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 font-mono text-xs text-slate-300 focus:border-sky-500 focus:outline-none"
-            />
+            <div className="mb-3 flex flex-wrap gap-2.5">
+              {PRESET_AVATARS.map((preset) => {
+                const isSelected = form.avatarUrl === preset.url;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        avatarUrl: isSelected ? user?.photoURL || '' : preset.url,
+                      })
+                    }
+                    title={isSelected ? 'Kliknij, aby odznaczyć ikonę' : `Wybierz: ${preset.label}`}
+                    className={`flex items-center gap-2 rounded-lg border p-1.5 text-xs transition-all ${
+                      isSelected
+                        ? 'border-sky-400 bg-sky-500/15 text-sky-200'
+                        : 'border-slate-800 bg-[#0b0e14] text-slate-400 hover:border-slate-700'
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={preset.url} alt={preset.label} className="h-7 w-7 rounded" />
+                    <span className="pr-1 font-mono">{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="url"
+                value={form.avatarUrl}
+                onChange={(e) => setForm({ ...form, avatarUrl: e.target.value })}
+                placeholder="https://... (puste = domyślny awatar Google)"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 font-mono text-xs text-slate-300 focus:border-sky-500 focus:outline-none"
+              />
+              {form.avatarUrl && (
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, avatarUrl: '' })}
+                  title="Wyczyść URL awatara"
+                  className="shrink-0 rounded-lg border border-slate-700 bg-[#0b0e14] p-2 text-slate-400 transition-colors hover:border-slate-500 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div>
