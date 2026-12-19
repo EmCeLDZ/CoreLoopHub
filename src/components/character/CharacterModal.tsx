@@ -4,7 +4,6 @@ import React from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { CharacterCard } from '@/components/character/CharacterCard';
 import { useData } from '@/context/DataContext';
-import { calculateUserXp } from '@/lib/xpSystem';
 import type { Project, UserProfile } from '@/types';
 
 interface CharacterModalProps {
@@ -14,16 +13,8 @@ interface CharacterModalProps {
 }
 
 export function CharacterModal({ profile, projects, onClose }: CharacterModalProps) {
-  const { tasks, assets, mentorships, pollVotes, eventRsvps } = useData();
-  const xpInfo = profile
-    ? calculateUserXp(profile, {
-        tasks,
-        assets,
-        mentorships,
-        pollVotes,
-        eventRsvps,
-      })
-    : undefined;
+  const { getUserXp } = useData();
+  const xpInfo = profile ? getUserXp(profile) : undefined;
 
   return (
     <Modal

@@ -2,8 +2,6 @@
 
 import React, { useMemo } from 'react';
 import { Award, CheckCircle2, Flame, FolderArchive, GraduationCap, Trophy } from 'lucide-react';
-import { calculateUserXp } from '@/lib/xpSystem';
-import { getProjectColumns } from '@/lib/utils';
 import { useData } from '@/context/DataContext';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
@@ -18,81 +16,22 @@ export function XpProgressPanel({
   currentProfile,
   onInspectUser,
 }: XpProgressPanelProps) {
-  const {
-    users,
-    projects,
-    tasks,
-    assets,
-    mentorships,
-    pollVotes,
-    eventRsvps,
-    projectPitches,
-    pitchVotes,
-  } = useData();
-
-  const doneColumnIds = useMemo(() => {
-    const ids = new Set<string>(['done']);
-    for (const p of projects) {
-      for (const col of getProjectColumns(p)) {
-        if (col.kind === 'done') ids.add(col.id);
-      }
-    }
-    return ids;
-  }, [projects]);
+  const { users, getUserXp } = useData();
 
   const myXp = useMemo(
-    () =>
-      calculateUserXp(currentProfile, {
-        tasks,
-        assets,
-        mentorships,
-        pollVotes,
-        eventRsvps,
-        projectPitches,
-        pitchVotes,
-        doneColumnIds,
-      }),
-    [
-      currentProfile,
-      tasks,
-      assets,
-      mentorships,
-      pollVotes,
-      eventRsvps,
-      projectPitches,
-      pitchVotes,
-      doneColumnIds,
-    ]
+    () => getUserXp(currentProfile),
+    [getUserXp, currentProfile]
   );
 
   const leaderboard = useMemo(() => {
     return users
       .map((u) => ({
         user: u,
-        xp: calculateUserXp(u, {
-          tasks,
-          assets,
-          mentorships,
-          pollVotes,
-          eventRsvps,
-          projectPitches,
-          pitchVotes,
-          doneColumnIds,
-        }),
+        xp: getUserXp(u),
       }))
       .sort((a, b) => b.xp.totalXp - a.xp.totalXp)
       .slice(0, 5);
-  }, [
-    users,
-    tasks,
-    assets,
-    mentorships,
-    pollVotes,
-    eventRsvps,
-    projectPitches,
-    pitchVotes,
-    doneColumnIds,
-  ]);
+  }, [users, getUserXp]);
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">

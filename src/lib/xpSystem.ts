@@ -104,10 +104,12 @@ export function calculateUserXp(
     projectPitches?: ProjectPitch[];
     pitchVotes?: PitchVote[];
     doneColumnIds?: Set<string>;
+    todoColumnIds?: Set<string>;
   }
 ): UserXpSummary {
   const uid = profile?.uid ?? '';
   const doneSet = data.doneColumnIds ?? new Set(['done']);
+  const todoSet = data.todoColumnIds ?? new Set(['todo']);
 
   const profileXp = profile?.hasCompletedProfile ? 50 : 0;
 
@@ -119,7 +121,7 @@ export function calculateUserXp(
       completedTasksCount += 1;
       const isHigh = t.priority === 'high' || t.priority === 'critical';
       tasksXp += isHigh ? 130 : 100;
-    } else if (t.status !== 'todo') {
+    } else if (!todoSet.has(t.status)) {
       tasksXp += 15;
     }
   }

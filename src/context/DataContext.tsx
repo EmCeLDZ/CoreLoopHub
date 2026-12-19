@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import {
@@ -20,7 +20,8 @@ import {
   SEED_USERS,
 } from '@/lib/seedData';
 import * as fs from '@/lib/firestoreService';
-import { slugify } from '@/lib/utils';
+import { getProjectColumns, slugify } from '@/lib/utils';
+import { calculateUserXp, type UserXpSummary } from '@/lib/xpSystem';
 import { notifyDiscordClient } from '@/lib/notifyClient';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -121,6 +122,7 @@ interface DataContextValue {
   ) => Promise<boolean>;
   promotePitchToProject: (pitch: ProjectPitch) => Promise<boolean>;
   moveProjectToPitch: (project: Project, authorId: string) => Promise<boolean>;
+  getUserXp: (targetProfile: UserProfile | undefined) => UserXpSummary;
   runSeedDatabase: (forceOverwrite?: boolean) => Promise<void>;
 }
 
@@ -882,6 +884,44 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [guardDemoWrite, showToast, user?.uid]
   );
 
+  const { doneColumnIds, todoColumnIds } = useMemo(() => {
+    const done = new Set<string>(['done']);
+    const todo = new Set<string>(['todo']);
+    for (const p of projects) {
+      for (const col of getProjectColumns(p)) {
+        if (col.kind === 'done') done.add(col.id);
+        if (col.kind === 'todo') todo.add(col.id);
+      }
+    }
+    return { doneColumnIds: done, todoColumnIds: todo };
+  }, [projects]);
+
+  const getUserXp = useCallback(
+    (targetProfile: UserProfile | undefined) =>
+      calculateUserXp(targetProfile, {
+        tasks,
+        assets,
+        mentorships,
+        pollVotes,
+        eventRsvps,
+        projectPitches,
+        pitchVotes,
+        doneColumnIds,
+        todoColumnIds,
+      }),
+    [
+      tasks,
+      assets,
+      mentorships,
+      pollVotes,
+      eventRsvps,
+      projectPitches,
+      pitchVotes,
+      doneColumnIds,
+      todoColumnIds,
+    ]
+  );
+
   return (
     <DataContext.Provider
       value={{
@@ -940,6 +980,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         toggleVoteOnPitch,
         promotePitchToProject,
         moveProjectToPitch,
+        getUserXp,
         runSeedDatabase,
       }}
     >

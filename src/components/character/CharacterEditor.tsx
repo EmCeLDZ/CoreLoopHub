@@ -19,7 +19,6 @@ import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
 import { sanitizeSafeUrl } from '@/lib/utils';
-import { calculateUserXp } from '@/lib/xpSystem';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CharacterCard } from '@/components/character/CharacterCard';
@@ -43,11 +42,7 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
     saveProfile,
     projects,
     projectMembers,
-    tasks,
-    assets,
-    mentorships,
-    pollVotes,
-    eventRsvps,
+    getUserXp,
   } = useData();
   const { showToast } = useToast();
 
@@ -62,13 +57,7 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
   const userProjects = projects.filter((proj) =>
     projectMembers.some((m) => m.projectId === proj.id && m.userId === form.uid)
   );
-  const xpInfo = calculateUserXp(form, {
-    tasks,
-    assets,
-    mentorships,
-    pollVotes,
-    eventRsvps,
-  });
+  const xpInfo = getUserXp(form);
 
   const toggleSecondaryRole = (role: GameRole) => {
     if (role === form.primaryRole) return;

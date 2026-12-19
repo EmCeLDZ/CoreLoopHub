@@ -11,7 +11,6 @@ import {
 } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
-import { calculateUserXp } from '@/lib/xpSystem';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -26,11 +25,7 @@ export default function EkipaPage() {
     users,
     projects,
     projectMembers,
-    tasks,
-    assets,
-    mentorships,
-    pollVotes,
-    eventRsvps,
+    getUserXp,
     loading,
   } = useData();
 
@@ -311,13 +306,7 @@ export default function EkipaPage() {
               key={member.uid}
               profile={member}
               projects={getUserProjects(member.uid)}
-              xpInfo={calculateUserXp(member, {
-                tasks,
-                assets,
-                mentorships,
-                pollVotes,
-                eventRsvps,
-              })}
+              xpInfo={getUserXp(member)}
               compact
               showRadar={false}
               onClick={() => setSelectedUser(member)}
