@@ -45,6 +45,7 @@ export async function POST(request: Request) {
       fileSize?: number;
       projectSlug?: string;
       folderId?: string;
+      uploaderName?: string;
     };
 
     const fileName = String(body.fileName ?? '').trim();
@@ -52,6 +53,11 @@ export async function POST(request: Request) {
     const fileSize = Number(body.fileSize ?? 0);
     const projectSlug = String(body.projectSlug ?? 'ogolne');
     const folderId = String(body.folderId ?? '');
+    const rawUploader = String(body.uploaderName ?? '').trim();
+    const shortUid = verifiedUser.uid.slice(0, 6);
+    const uploaderFolder = sanitizeDriveSegment(
+      rawUploader ? `${rawUploader}_${shortUid}` : `user_${shortUid}`
+    );
 
     if (!fileName || !isAllowedAssetFilename(fileName)) {
       return NextResponse.json(
@@ -91,11 +97,16 @@ export async function POST(request: Request) {
       projectFolderId,
       folderId
     );
+    const userFolderId = await ensureDriveSubfolder(
+      accessToken,
+      categoryFolderId,
+      uploaderFolder
+    );
 
     const origin = request.headers.get('origin');
     const uploadUrl = await initResumableDriveUpload({
       accessToken,
-      folderId: categoryFolderId,
+      folderId: userFolderId,
       fileName,
       mimeType,
       fileSize,

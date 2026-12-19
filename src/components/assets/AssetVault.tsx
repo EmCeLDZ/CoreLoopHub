@@ -69,7 +69,7 @@ export function AssetVault() {
   const searchParams = useSearchParams();
   const initialProjectParam = searchParams.get('projekt') ?? '';
 
-  const { user, loading: authLoading, isPmOrAdmin, isDemoMode, signInWithGoogle } =
+  const { user, profile, loading: authLoading, isPmOrAdmin, isDemoMode, signInWithGoogle } =
     useAuth();
   const { projects, tasks, users, assets, addAsset, editAsset, removeAsset } = useData();
   const { showToast } = useToast();
@@ -227,6 +227,7 @@ export function AssetVault() {
             fileSize: fileObj.size,
             projectSlug: targetProject.slug,
             folderId: formFolderId,
+            uploaderName: profile?.displayName || user.displayName || '',
           }),
         });
         const initData = await initRes.json();
@@ -739,6 +740,15 @@ export function AssetVault() {
                 }}
                 className="w-full rounded-lg border border-dashed border-slate-700 bg-[#0b0e14] p-4 text-xs text-slate-300 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700 disabled:opacity-50"
               />
+              {uploadMode === 'drive_upload' && formProjectId && (
+                <p className="font-mono text-[11px] text-slate-400">
+                  Ścieżka docelowa:{' '}
+                  <span style={{ color: 'var(--cl-accent)' }}>
+                    {projectMap.get(formProjectId)?.slug ?? 'projekt'} / {formFolderId} /{' '}
+                    {profile?.displayName || user?.displayName || 'autor'}
+                  </span>
+                </p>
+              )}
               {uploadProgress && (
                 <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#0b0e14] p-3">
                   <div className="flex items-center justify-between font-mono text-xs">

@@ -42,6 +42,11 @@ export async function POST(request: Request) {
     const file = formData.get('file');
     const projectSlug = String(formData.get('projectSlug') ?? 'ogolne');
     const folderId = String(formData.get('folderId') ?? '');
+    const rawUploader = String(formData.get('uploaderName') ?? '').trim();
+    const shortUid = verifiedUser.uid.slice(0, 6);
+    const uploaderFolder = sanitizeDriveSegment(
+      rawUploader ? `${rawUploader}_${shortUid}` : `user_${shortUid}`
+    );
 
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -91,10 +96,15 @@ export async function POST(request: Request) {
       projectFolderId,
       folderId
     );
+    const userFolderId = await ensureDriveSubfolder(
+      accessToken,
+      categoryFolderId,
+      uploaderFolder
+    );
 
     const result = await uploadBufferToDrive({
       accessToken,
-      folderId: categoryFolderId,
+      folderId: userFolderId,
       fileName: file.name,
       mimeType: file.type || 'application/octet-stream',
       buffer,
