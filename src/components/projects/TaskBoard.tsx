@@ -71,7 +71,7 @@ const PRIORITY_BADGE: Record<
 };
 
 export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
-  const { user, isAdmin, isPmOrAdmin, signInWithGoogle } = useAuth();
+  const { user, profile, isAdmin, isPmOrAdmin, signInWithGoogle } = useAuth();
   const {
     tasks,
     users,
@@ -83,6 +83,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     reportTaskWork,
     releaseTaskToPool,
     completeTaskItem,
+    postTaskComment,
   } = useData();
 
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
@@ -229,6 +230,19 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     const note =
       releaseNote.trim() ||
       'Zwolnione dobrowolnie przez wykonawcę — gotowe do przejęcia.';
+    if (releaseNote.trim() && user) {
+      await postTaskComment(
+        releaseTask.id,
+        {
+          id: `cmt_${Date.now()}`,
+          authorId: user.uid,
+          authorName: profile?.displayName || user.displayName || 'Członek ekipy',
+          text: `[Handoff] ${releaseNote.trim()}`,
+          createdAt: new Date().toISOString(),
+        },
+        false
+      );
+    }
     await releaseTaskToPool(releaseTask.id, `Handoff: ${note}`);
     setReleaseTask(null);
     setReleaseNote('');
@@ -530,6 +544,19 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                               )}
                             </div>
                           )}
+
+                          {task.lastNote &&
+                            task.lastNote !== 'Zadanie przejęte z puli DO WZIĘCIA.' && (
+                              <div
+                                className={`rounded-lg border px-2.5 py-1.5 text-[11px] leading-relaxed ${
+                                  task.lastNote.startsWith('Handoff:')
+                                    ? 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+                                    : 'border-slate-800 bg-[#0b0e14]/80 text-slate-300'
+                                }`}
+                              >
+                                {task.lastNote}
+                              </div>
+                            )}
 
                           {isActiveCol && blocker.level === 'warning_48h' && (
                             <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200">

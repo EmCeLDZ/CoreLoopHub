@@ -271,6 +271,20 @@ export function TaskDetailModal({
             <p className="whitespace-pre-line text-sm text-slate-300 leading-relaxed">
               {task.description || 'Brak dodatkowego opisu.'}
             </p>
+            {task.lastNote && (
+              <div
+                className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                  task.lastNote.startsWith('Handoff:')
+                    ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                    : 'border-slate-800 bg-[#111622] text-slate-300'
+                }`}
+              >
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                  Ostatnia notatka / Handoff
+                </span>
+                <span className="mt-0.5 block">{task.lastNote}</span>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-4 border-t border-slate-800/80 pt-3 text-xs text-slate-400">
               <span>
                 Wykonawca:{' '}
