@@ -3,6 +3,7 @@ import { ASSET_FOLDERS } from '@/types';
 import {
   MAX_DIRECT_UPLOAD_BYTES,
   ensureDriveSubfolder,
+  ensureUserDriveSubfolder,
   getDriveAccessToken,
   getDriveConfig,
   initResumableDriveUpload,
@@ -54,9 +55,9 @@ export async function POST(request: Request) {
     const projectSlug = String(body.projectSlug ?? 'ogolne');
     const folderId = String(body.folderId ?? '');
     const rawUploader = String(body.uploaderName ?? '').trim();
-    const shortUid = verifiedUser.uid.slice(0, 6);
+    const emailPrefix = verifiedUser.email.split('@')[0] ?? '';
     const uploaderFolder = sanitizeDriveSegment(
-      rawUploader ? `${rawUploader}_${shortUid}` : `user_${shortUid}`
+      rawUploader || emailPrefix || `user_${verifiedUser.uid.slice(0, 6)}`
     );
 
     if (!fileName || !isAllowedAssetFilename(fileName)) {
@@ -97,9 +98,10 @@ export async function POST(request: Request) {
       projectFolderId,
       folderId
     );
-    const userFolderId = await ensureDriveSubfolder(
+    const userFolderId = await ensureUserDriveSubfolder(
       accessToken,
       categoryFolderId,
+      verifiedUser.uid,
       uploaderFolder
     );
 

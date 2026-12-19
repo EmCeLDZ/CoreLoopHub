@@ -164,6 +164,83 @@ export async function ensureDriveSubfolder(
   return created.id;
 }
 
+export async function ensureUserDriveSubfolder(
+  accessToken: string,
+  parentId: string,
+  ownerUid: string,
+  displayName: string
+): Promise<string> {
+  const safeBase = sanitizeDriveSegment(displayName) || 'autor';
+  const safeUid = ownerUid.replace(/[^a-zA-Z0-9_-]/g, '');
+
+  // 1. Sprawdź czy użytkownik ma już własny folder (dopasowanie po ukrytym ownerUid)
+  const byOwnerQuery = `mimeType='application/vnd.google-apps.folder' and '${parentId}' in parents and trashed=false and appProperties has { key='ownerUid' and value='${safeUid}' }`;
+  const byOwnerRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(byOwnerQuery)}&fields=files(id,name)&pageSize=1`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    }
+  );
+  if (byOwnerRes.ok) {
+    const data = (await byOwnerRes.json()) as {
+      files?: Array<{ id: string; name: string }>;
+    };
+    if (data.files?.[0]?.id) {
+      return data.files[0].id;
+    }
+  }
+
+  // 2. Sprawdź zajęte nazwy folderów w tej kategorii, aby uniknąć kolizji nicków
+  const siblingsQuery = `mimeType='application/vnd.google-apps.folder' and '${parentId}' in parents and trashed=false`;
+  const siblingsRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(siblingsQuery)}&fields=files(id,name)&pageSize=200`,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    }
+  );
+
+  const takenNames = new Set<string>();
+  if (siblingsRes.ok) {
+    const siblingsData = (await siblingsRes.json()) as {
+      files?: Array<{ id: string; name: string }>;
+    };
+    for (const f of siblingsData.files ?? []) {
+      takenNames.add(f.name.toLowerCase());
+    }
+  }
+
+  let finalName = safeBase;
+  let counter = 2;
+  while (takenNames.has(finalName.toLowerCase())) {
+    finalName = `${safeBase}_${counter}`;
+    counter += 1;
+  }
+
+  const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: finalName,
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: [parentId],
+      appProperties: { ownerUid: safeUid },
+    }),
+  });
+
+  if (!createRes.ok) {
+    const errText = await createRes.text();
+    throw new Error(`Nie udało się utworzyć folderu autora na Dysku Google: ${errText}`);
+  }
+
+  const created = (await createRes.json()) as { id: string };
+  return created.id;
+}
+
 export async function uploadBufferToDrive(params: {
   accessToken: string;
   folderId: string;
