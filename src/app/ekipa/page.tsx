@@ -26,6 +26,7 @@ export default function EkipaPage() {
     users,
     projects,
     projectMembers,
+    teams,
     getUserXp,
     loading,
   } = useData();
@@ -37,6 +38,7 @@ export default function EkipaPage() {
   const [mentorFilter, setMentorFilter] = useState<'ALL' | 'mentor' | 'needs_mentor'>('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [projectFilter, setProjectFilter] = useState('ALL');
+  const [teamFilter, setTeamFilter] = useState('ALL');
   const [minHoursFilter, setMinHoursFilter] = useState<0 | 5 | 10>(0);
   const [sortBy, setSortBy] = useState<'xp' | 'hours' | 'exp' | 'name'>('xp');
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
@@ -94,6 +96,19 @@ export default function EkipaPage() {
           if (!inProj) return false;
         }
 
+        if (teamFilter === 'UNASSIGNED') {
+          const inAnyProj = projectMembers.some(
+            (m) => m.userId === u.uid && projects.some((p) => p.id === m.projectId)
+          );
+          const inAnyTeam = teams.some((t) => t.members.some((m) => m.userId === u.uid));
+          if (inAnyProj || inAnyTeam) return false;
+        } else if (teamFilter !== 'ALL') {
+          const inTeam = teams.some(
+            (t) => t.id === teamFilter && t.members.some((m) => m.userId === u.uid)
+          );
+          if (!inTeam) return false;
+        }
+
         return true;
       })
       .sort((a, b) => {
@@ -116,6 +131,9 @@ export default function EkipaPage() {
     statusFilter,
     minHoursFilter,
     projectFilter,
+    teamFilter,
+    teams,
+    projects,
     projectMembers,
     sortBy,
     getUserXp,
@@ -126,6 +144,12 @@ export default function EkipaPage() {
       projectMembers.some((m) => m.projectId === p.id && m.userId === uid)
     );
 
+  const getUserMemberships = (uid: string) =>
+    projectMembers.filter((m) => m.userId === uid);
+
+  const getUserTeams = (uid: string) =>
+    teams.filter((t) => t.members.some((m) => m.userId === uid));
+
   const resetFilters = () => {
     setSearch('');
     setRoleFilter('ALL');
@@ -135,6 +159,7 @@ export default function EkipaPage() {
     setStatusFilter('ALL');
     setMinHoursFilter(0);
     setProjectFilter('ALL');
+    setTeamFilter('ALL');
     setSortBy('xp');
   };
 
@@ -334,6 +359,20 @@ export default function EkipaPage() {
               </option>
             ))}
           </select>
+
+          <select
+            value={teamFilter}
+            onChange={(e) => setTeamFilter(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
+          >
+            <option value="ALL">Wszystkie zespoły</option>
+            <option value="UNASSIGNED">Wolni (bez projektu i zespołu)</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                Team: {t.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -453,6 +492,8 @@ export default function EkipaPage() {
               key={member.uid}
               profile={member}
               projects={getUserProjects(member.uid)}
+              memberships={getUserMemberships(member.uid)}
+              teams={getUserTeams(member.uid)}
               xpInfo={getUserXp(member)}
               compact
               showRadar={false}

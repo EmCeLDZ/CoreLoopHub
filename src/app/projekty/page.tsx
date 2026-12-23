@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FolderKanban, Lightbulb, Plus } from 'lucide-react';
-import type { GameRole, Project, ProjectStatus } from '@/types';
+import { GAME_SETTINGS, type GameRole, type Project, type ProjectStatus } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
@@ -53,6 +53,7 @@ function ProjektyContent() {
     }
   }, [tabParam]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | ProjectStatus>('ALL');
+  const [settingFilter, setSettingFilter] = useState<string>('ALL');
   const [modalProject, setModalProject] = useState<Project | null>(null);
   const [modalMode, setModalMode] = useState<'join' | 'leave'>('join');
   const [createOpen, setCreateOpen] = useState(false);
@@ -60,9 +61,12 @@ function ProjektyContent() {
   const votingPitchesCount = projectPitches.filter((p) => p.status === 'voting').length;
 
   const filteredProjects = useMemo(() => {
-    if (statusFilter === 'ALL') return projects;
-    return projects.filter((p) => p.status === statusFilter);
-  }, [projects, statusFilter]);
+    return projects.filter((p) => {
+      if (statusFilter !== 'ALL' && p.status !== statusFilter) return false;
+      if (settingFilter !== 'ALL' && (p.setting || '') !== settingFilter) return false;
+      return true;
+    });
+  }, [projects, statusFilter, settingFilter]);
 
   const handleJoinClick = async (project: Project) => {
     if (!user) {
@@ -144,21 +148,36 @@ function ProjektyContent() {
         <PitchArena />
       ) : (
         <>
-      <div className="flex flex-wrap gap-2">
-        {STATUS_FILTERS.map((st) => (
-          <button
-            key={st}
-            type="button"
-            onClick={() => setStatusFilter(st)}
-            className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
-              statusFilter === st
-                ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                : 'border-slate-800 bg-[#111622] text-slate-400 hover:border-slate-700 hover:text-white'
-            }`}
-          >
-            {st === 'ALL' ? `Wszystkie (${projects.length})` : st}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {STATUS_FILTERS.map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
+                statusFilter === st
+                  ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
+                  : 'border-slate-800 bg-[#111622] text-slate-400 hover:border-slate-700 hover:text-white'
+              }`}
+            >
+              {st === 'ALL' ? `Wszystkie (${projects.length})` : st}
+            </button>
+          ))}
+        </div>
+
+        <select
+          value={settingFilter}
+          onChange={(e) => setSettingFilter(e.target.value)}
+          className="rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-1.5 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+        >
+          <option value="ALL">Wszystkie settingi</option>
+          {GAME_SETTINGS.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
       </div>
 
       {loading ? (

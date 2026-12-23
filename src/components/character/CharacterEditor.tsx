@@ -42,6 +42,7 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
     saveProfile,
     projects,
     projectMembers,
+    teams,
     getUserXp,
   } = useData();
   const { showToast } = useToast();
@@ -54,8 +55,10 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
     setForm(initialProfile);
   }, [initialProfile]);
 
+  const userMemberships = projectMembers.filter((m) => m.userId === form.uid);
+  const userTeams = teams.filter((t) => t.members.some((m) => m.userId === form.uid));
   const userProjects = projects.filter((proj) =>
-    projectMembers.some((m) => m.projectId === proj.id && m.userId === form.uid)
+    userMemberships.some((m) => m.projectId === proj.id)
   );
   const xpInfo = getUserXp(form);
 
@@ -739,6 +742,8 @@ export function CharacterEditor({ initialProfile }: CharacterEditorProps) {
           <CharacterCard
             profile={form}
             projects={userProjects}
+            memberships={userMemberships}
+            teams={userTeams}
             xpInfo={xpInfo}
             compact={false}
             showRadar

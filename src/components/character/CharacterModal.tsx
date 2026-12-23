@@ -13,8 +13,14 @@ interface CharacterModalProps {
 }
 
 export function CharacterModal({ profile, projects, onClose }: CharacterModalProps) {
-  const { getUserXp } = useData();
+  const { projectMembers, teams, getUserXp } = useData();
   const xpInfo = profile ? getUserXp(profile) : undefined;
+  const userMemberships = profile
+    ? projectMembers.filter((m) => m.userId === profile.uid)
+    : [];
+  const userTeams = profile
+    ? teams.filter((t) => t.members.some((m) => m.userId === profile.uid))
+    : [];
 
   return (
     <Modal
@@ -29,6 +35,8 @@ export function CharacterModal({ profile, projects, onClose }: CharacterModalPro
           <CharacterCard
             profile={profile}
             projects={projects}
+            memberships={userMemberships}
+            teams={userTeams}
             xpInfo={xpInfo}
             compact={false}
             showRadar

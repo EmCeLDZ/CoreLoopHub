@@ -31,6 +31,7 @@ import { useData } from '@/context/DataContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { resolveMediaUrl } from '@/components/projects/MediaGalleryInput';
 
 const RULES = [
   {
@@ -449,14 +450,30 @@ export default function HomePage() {
                 <Card
                   key={pitch.id}
                   glow
-                  className="flex w-[310px] shrink-0 snap-start flex-col justify-between gap-4 sm:w-[370px]"
+                  className="flex w-[310px] shrink-0 snap-start flex-col justify-between gap-4 overflow-hidden sm:w-[370px]"
                 >
                   <div className="space-y-3">
+                    {pitch.gallery && pitch.gallery.length > 0 && (
+                      <div className="-mx-5 -mt-5 mb-1 h-32 w-[calc(100%+2.5rem)] overflow-hidden border-b border-slate-800 bg-[#070a10] sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={resolveMediaUrl(pitch.gallery[0])}
+                          alt={pitch.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {idx < 3 && voteCount > 0 && (
                           <Badge variant="amber" mono>
                             <Trophy className="h-3 w-3" />#{idx + 1} TOP
+                          </Badge>
+                        )}
+                        {pitch.setting && (
+                          <Badge variant="purple" mono>
+                            {pitch.setting}
                           </Badge>
                         )}
                         <Badge variant="sky" mono>

@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
+  BookOpen,
   Check,
+  ImageIcon,
   Lightbulb,
+  ListChecks,
   LogIn,
   Pencil,
   Rocket,
@@ -16,7 +19,7 @@ import {
   Trash2,
   Trophy,
 } from 'lucide-react';
-import { ROLE_SHORT_LABELS, type ProjectPitch } from '@/types';
+import { GAME_SETTINGS, ROLE_SHORT_LABELS, type ProjectPitch } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { useToast } from '@/context/ToastContext';
@@ -24,7 +27,10 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Modal } from '@/components/ui/Modal';
 import { CreatePitchModal } from '@/components/projects/CreatePitchModal';
+import { MediaGalleryLightbox } from '@/components/projects/MediaGalleryLightbox';
+import { resolveMediaUrl } from '@/components/projects/MediaGalleryInput';
 
 const ENGINE_FILTERS = ['ALL', 'Dowolny', 'Unreal Engine 5', 'Unity', 'Godot'];
 
@@ -46,8 +52,11 @@ export function PitchArena() {
 
   const [search, setSearch] = useState('');
   const [engineFilter, setEngineFilter] = useState('ALL');
+  const [settingFilter, setSettingFilter] = useState('ALL');
   const [showPromoted, setShowPromoted] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingPitch, setEditingPitch] = useState<ProjectPitch | null>(null);
+  const [inspectedPitch, setInspectedPitch] = useState<ProjectPitch | null>(null);
 
   useEffect(() => {
     if (openNewParam && user && profile?.hasCompletedProfile) {
@@ -72,12 +81,15 @@ export function PitchArena() {
       .filter((p) => {
         if (!showPromoted && p.status === 'promoted') return false;
         if (engineFilter !== 'ALL' && p.engine !== engineFilter) return false;
+        if (settingFilter !== 'ALL' && (p.setting || '') !== settingFilter) return false;
         if (search.trim()) {
           const q = search.toLowerCase();
           const ok =
             p.title.toLowerCase().includes(q) ||
             p.tagline.toLowerCase().includes(q) ||
-            p.genre.toLowerCase().includes(q);
+            p.genre.toLowerCase().includes(q) ||
+            (p.setting ?? '').toLowerCase().includes(q) ||
+            (p.lore ?? '').toLowerCase().includes(q);
           if (!ok) return false;
         }
         return true;
@@ -90,7 +102,7 @@ export function PitchArena() {
         return { pitch, voteCount: votes.length, myVote };
       })
       .sort((a, b) => b.voteCount - a.voteCount);
-  }, [projectPitches, pitchVotes, showPromoted, engineFilter, search, user]);
+  }, [projectPitches, pitchVotes, showPromoted, engineFilter, settingFilter, search, user]);
 
   const handleOpenPitchModal = async () => {
     if (!user) {
@@ -106,6 +118,7 @@ export function PitchArena() {
       router.push('/postac');
       return;
     }
+    setEditingPitch(myActivePitch);
     setModalOpen(true);
   };
 
@@ -200,6 +213,19 @@ export function PitchArena() {
           ))}
         </div>
 
+        <select
+          value={settingFilter}
+          onChange={(e) => setSettingFilter(e.target.value)}
+          className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1.5 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+        >
+          <option value="ALL">Wszystkie settingi</option>
+          {GAME_SETTINGS.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+
         <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-400">
           <input
             type="checkbox"
@@ -234,7 +260,7 @@ export function PitchArena() {
               <Card
                 key={pitch.id}
                 glow
-                className={`flex flex-col justify-between gap-4 ${
+                className={`flex flex-col justify-between gap-4 overflow-hidden ${
                   isPromoted
                     ? 'border-emerald-500/40 bg-emerald-950/10'
                     : idx === 0 && voteCount > 0
@@ -243,6 +269,27 @@ export function PitchArena() {
                 }`}
               >
                 <div className="space-y-3">
+                  {/* Okładka z galerii */}
+                  {pitch.gallery && pitch.gallery.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setInspectedPitch(pitch)}
+                      className="group relative -mx-5 -mt-5 mb-2 block h-44 w-[calc(100%+2.5rem)] overflow-hidden border-b border-slate-800 bg-[#070a10] sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveMediaUrl(pitch.gallery[0])}
+                        alt={pitch.title}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-black/70 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur-sm">
+                        <ImageIcon className="h-3 w-3 text-sky-400" />
+                        {pitch.gallery.length}
+                      </span>
+                    </button>
+                  )}
+
                   {/* Treść pitcha */}
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -257,6 +304,11 @@ export function PitchArena() {
                             <Trophy className="h-3 w-3" />#{idx + 1} TOP
                           </Badge>
                         ) : null}
+                        {pitch.setting && (
+                          <Badge variant="purple" mono>
+                            {pitch.setting}
+                          </Badge>
+                        )}
                         <Badge variant="sky" mono>
                           {pitch.engine}
                         </Badge>
@@ -316,6 +368,37 @@ export function PitchArena() {
                         </Badge>
                       ))}
                     </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-400">
+                      <div className="flex flex-wrap items-center gap-3">
+                        {pitch.lore && (
+                          <span className="inline-flex items-center gap-1 text-purple-300">
+                            <BookOpen className="h-3 w-3" />
+                            Lore
+                          </span>
+                        )}
+                        {pitch.devPlan && pitch.devPlan.length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-emerald-300">
+                            <ListChecks className="h-3 w-3" />
+                            Plan: {pitch.devPlan.length} et.
+                          </span>
+                        )}
+                        {pitch.gallery && pitch.gallery.length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-sky-300">
+                            <ImageIcon className="h-3 w-3" />
+                            Galeria: {pitch.gallery.length}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setInspectedPitch(pitch)}
+                        className="font-semibold hover:underline"
+                        style={{ color: 'var(--cl-accent)' }}
+                      >
+                        Szczegóły, Lore & Plan →
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -356,11 +439,14 @@ export function PitchArena() {
                       </Button>
                     )}
 
-                    {!isPromoted && isAuthor && (
+                    {!isPromoted && (isAuthor || isAdmin) && (
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setModalOpen(true)}
+                        onClick={() => {
+                          setEditingPitch(pitch);
+                          setModalOpen(true);
+                        }}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                         Edytuj
@@ -386,12 +472,125 @@ export function PitchArena() {
         </div>
       )}
 
+      {/* Modal Szczegółów Pomysłu */}
+      <Modal
+        open={Boolean(inspectedPitch)}
+        onClose={() => setInspectedPitch(null)}
+        title={inspectedPitch?.title ?? 'Szczegóły pomysłu'}
+        subtitle={
+          inspectedPitch
+            ? `${inspectedPitch.setting ? `${inspectedPitch.setting} • ` : ''}${inspectedPitch.genre} • ${inspectedPitch.engine} • ${inspectedPitch.perspective} • Scope: ${inspectedPitch.scopeLevel}`
+            : undefined
+        }
+        maxWidth="2xl"
+      >
+        {inspectedPitch && (() => {
+          const votes = pitchVotes.filter((v) => v.pitchId === inspectedPitch.id);
+          const myVote = user ? votes.some((v) => v.userId === user.uid) : false;
+          const isPromoted = inspectedPitch.status === 'promoted';
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-slate-200 leading-relaxed">{inspectedPitch.tagline}</p>
+                <button
+                  type="button"
+                  disabled={isPromoted || !user}
+                  onClick={() =>
+                    user && toggleVoteOnPitch(inspectedPitch.id, user.uid, myVote)
+                  }
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
+                    myVote
+                      ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                      : 'border-[rgb(var(--cl-accent-rgb)/0.45)] bg-[rgb(var(--cl-accent-rgb)/0.14)] text-white hover:bg-[rgb(var(--cl-accent-rgb)/0.25)]'
+                  } disabled:opacity-60`}
+                >
+                  {myVote ? (
+                    <Check className="h-4 w-4 text-emerald-300" />
+                  ) : (
+                    <ThumbsUp className="h-4 w-4" style={{ color: 'var(--cl-accent)' }} />
+                  )}
+                  {myVote ? 'Zagłosowano' : 'Zagłosuj'} ({votes.length})
+                </button>
+              </div>
+
+              {inspectedPitch.gallery && inspectedPitch.gallery.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="font-mono text-xs uppercase tracking-wider text-sky-400">
+                    Galeria: Screeny & Concept Arty
+                  </h4>
+                  <MediaGalleryLightbox items={inspectedPitch.gallery} columnsClass="grid-cols-1 sm:grid-cols-2" />
+                </div>
+              )}
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-xl border border-slate-800 bg-[#0b0e14] p-4 text-xs text-slate-300">
+                  <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-sky-400">
+                    Pętla 30 sekund
+                  </span>
+                  {inspectedPitch.coreLoopSteps.join(' → ')}
+                </div>
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/15 p-4 text-xs text-emerald-100">
+                  <span className="mb-1.5 block font-mono text-[10px] uppercase tracking-wider text-emerald-400">
+                    Dlaczego to dowieziemy
+                  </span>
+                  {inspectedPitch.whyWeShipIt}
+                </div>
+              </div>
+
+              {inspectedPitch.lore && (
+                <div className="rounded-xl border border-purple-500/25 bg-purple-950/10 p-4">
+                  <span className="mb-2 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-purple-300">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Lore i Świat Gry
+                  </span>
+                  <p className="whitespace-pre-line text-sm text-slate-200 leading-relaxed">
+                    {inspectedPitch.lore}
+                  </p>
+                </div>
+              )}
+
+              {inspectedPitch.devPlan && inspectedPitch.devPlan.length > 0 && (
+                <div className="space-y-2.5">
+                  <h4 className="flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-emerald-400">
+                    <ListChecks className="h-4 w-4" />
+                    Plan Developmentu
+                  </h4>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {inspectedPitch.devPlan.map((phase, i) => (
+                      <div
+                        key={i}
+                        className="space-y-1.5 rounded-xl border border-slate-800 bg-[#0b0e14] p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-bold text-sky-400">
+                            {phase.phase}
+                          </span>
+                          <span className="text-xs font-semibold text-white">{phase.title}</span>
+                        </div>
+                        <ul className="list-disc space-y-1 pl-4 text-xs text-slate-300">
+                          {phase.items.map((item, j) => (
+                            <li key={j}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      </Modal>
+
       {user && (
         <CreatePitchModal
           open={modalOpen}
           authorId={user.uid}
-          initialPitch={myActivePitch}
-          onClose={() => setModalOpen(false)}
+          initialPitch={editingPitch}
+          onClose={() => {
+            setModalOpen(false);
+            setEditingPitch(null);
+          }}
           onSave={async (pitch: ProjectPitch) => savePitch(pitch)}
         />
       )}

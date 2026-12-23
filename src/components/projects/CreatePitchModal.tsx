@@ -4,13 +4,18 @@ import React, { useEffect, useState } from 'react';
 import { Lightbulb } from 'lucide-react';
 import {
   GAME_ROLES,
+  GAME_SETTINGS,
   ROLE_SHORT_LABELS,
+  type DevPlanPhase,
   type GameRole,
+  type ProjectMediaItem,
   type ProjectPitch,
   type ProjectScopeLevel,
 } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { MediaGalleryInput } from '@/components/projects/MediaGalleryInput';
+import { DevPlanEditor } from '@/components/projects/DevPlanEditor';
 
 interface CreatePitchModalProps {
   open: boolean;
@@ -28,6 +33,10 @@ interface PitchDraft {
   title: string;
   tagline: string;
   genre: string;
+  setting: string;
+  lore: string;
+  gallery: ProjectMediaItem[];
+  devPlan: DevPlanPhase[];
   perspective: string;
   engine: string;
   scopeLevel: ProjectScopeLevel;
@@ -35,6 +44,19 @@ interface PitchDraft {
   whyWeShipIt: string;
   neededRoles: GameRole[];
 }
+
+const DEFAULT_DEV_PLAN: DevPlanPhase[] = [
+  {
+    phase: 'Tydzień 1–2',
+    title: 'Graybox & Core Loop',
+    items: ['Grywalna pętla 30 sekund na prostych bryłach'],
+  },
+  {
+    phase: 'Tydzień 3–4',
+    title: 'Assety, Audio & Playtest',
+    items: ['Podmiana grafik, podstawowe SFX i test z ekipą'],
+  },
+];
 
 function clearPitchDraft() {
   try {
@@ -54,6 +76,10 @@ export function CreatePitchModal({
   const [title, setTitle] = useState('');
   const [tagline, setTagline] = useState('');
   const [genre, setGenre] = useState('Akcja / Survival');
+  const [setting, setSetting] = useState<string>(GAME_SETTINGS[0]);
+  const [lore, setLore] = useState('');
+  const [gallery, setGallery] = useState<ProjectMediaItem[]>([]);
+  const [devPlan, setDevPlan] = useState<DevPlanPhase[]>(DEFAULT_DEV_PLAN);
   const [perspective, setPerspective] = useState('TPP');
   const [engine, setEngine] = useState('Dowolny');
   const [scopeLevel, setScopeLevel] = useState<ProjectScopeLevel>('Mały');
@@ -76,6 +102,14 @@ export function CreatePitchModal({
       setTitle(initialPitch.title);
       setTagline(initialPitch.tagline);
       setGenre(initialPitch.genre);
+      setSetting(initialPitch.setting || GAME_SETTINGS[0]);
+      setLore(initialPitch.lore || '');
+      setGallery(initialPitch.gallery ?? []);
+      setDevPlan(
+        initialPitch.devPlan && initialPitch.devPlan.length > 0
+          ? initialPitch.devPlan
+          : DEFAULT_DEV_PLAN
+      );
       setPerspective(initialPitch.perspective);
       setEngine(initialPitch.engine);
       setScopeLevel(initialPitch.scopeLevel);
@@ -91,6 +125,14 @@ export function CreatePitchModal({
         setTitle(typeof draft.title === 'string' ? draft.title : '');
         setTagline(typeof draft.tagline === 'string' ? draft.tagline : '');
         setGenre(typeof draft.genre === 'string' ? draft.genre : 'Akcja / Survival');
+        setSetting(typeof draft.setting === 'string' ? draft.setting : GAME_SETTINGS[0]);
+        setLore(typeof draft.lore === 'string' ? draft.lore : '');
+        setGallery(Array.isArray(draft.gallery) ? draft.gallery : []);
+        setDevPlan(
+          Array.isArray(draft.devPlan) && draft.devPlan.length > 0
+            ? draft.devPlan
+            : DEFAULT_DEV_PLAN
+        );
         setPerspective(typeof draft.perspective === 'string' ? draft.perspective : 'TPP');
         setEngine(typeof draft.engine === 'string' ? draft.engine : 'Dowolny');
         setScopeLevel(
@@ -115,6 +157,10 @@ export function CreatePitchModal({
     setTitle('');
     setTagline('');
     setGenre('Akcja / Survival');
+    setSetting(GAME_SETTINGS[0]);
+    setLore('');
+    setGallery([]);
+    setDevPlan(DEFAULT_DEV_PLAN);
     setPerspective('TPP');
     setEngine('Dowolny');
     setScopeLevel('Mały');
@@ -126,13 +172,19 @@ export function CreatePitchModal({
 
   useEffect(() => {
     if (!open || initialPitch) return;
-    const hasContent = Boolean(title.trim() || tagline.trim() || whyWeShipIt.trim());
+    const hasContent = Boolean(
+      title.trim() || tagline.trim() || whyWeShipIt.trim() || lore.trim() || gallery.length > 0
+    );
     if (!hasContent) return;
     try {
       const draft: PitchDraft = {
         title,
         tagline,
         genre,
+        setting,
+        lore,
+        gallery,
+        devPlan,
         perspective,
         engine,
         scopeLevel,
@@ -144,7 +196,23 @@ export function CreatePitchModal({
     } catch {
       // ignore storage errors
     }
-  }, [open, initialPitch, title, tagline, genre, perspective, engine, scopeLevel, coreLoopText, whyWeShipIt, neededRoles]);
+  }, [
+    open,
+    initialPitch,
+    title,
+    tagline,
+    genre,
+    setting,
+    lore,
+    gallery,
+    devPlan,
+    perspective,
+    engine,
+    scopeLevel,
+    coreLoopText,
+    whyWeShipIt,
+    neededRoles,
+  ]);
 
   const toggleRole = (role: GameRole) => {
     setNeededRoles((prev) =>
@@ -187,12 +255,24 @@ export function CreatePitchModal({
     setError(null);
     setSubmitting(true);
     const nowIso = new Date().toISOString();
+    const cleanDevPlan = devPlan
+      .map((ph) => ({
+        phase: ph.phase.trim(),
+        title: ph.title.trim(),
+        items: (ph.items ?? []).map((it) => it.trim()).filter(Boolean),
+      }))
+      .filter((ph) => ph.phase || ph.title);
+
     const ok = await onSave({
-      id: authorId, // Twardy limit: 1 aktywny pomysł na użytkownika (ochrona przed spamem)
-      authorId,
+      id: initialPitch?.id ?? authorId, // Twardy limit: 1 aktywny pomysł na użytkownika (lub edycja istniejącego)
+      authorId: initialPitch?.authorId ?? authorId,
       title: cleanTitle,
       tagline: cleanTagline,
       genre: genre.trim() || 'Indie',
+      setting,
+      ...(lore.trim() ? { lore: lore.trim().slice(0, 2500) } : {}),
+      ...(gallery.length > 0 ? { gallery: gallery.slice(0, 6) } : {}),
+      ...(cleanDevPlan.length > 0 ? { devPlan: cleanDevPlan.slice(0, 6) } : {}),
       perspective,
       engine,
       scopeLevel,
@@ -273,7 +353,21 @@ export function CreatePitchModal({
           />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div>
+            <label className="mb-1 block text-xs text-slate-400">Setting (klimat)</label>
+            <select
+              value={setting}
+              onChange={(e) => setSetting(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white"
+            >
+              {GAME_SETTINGS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
           <div>
             <label className="mb-1 block text-xs text-slate-400">Silnik</label>
             <select
@@ -345,6 +439,29 @@ export function CreatePitchModal({
             className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
           />
         </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-300">
+            Lore / Świat gry (opcjonalnie)
+          </label>
+          <textarea
+            rows={3}
+            maxLength={2500}
+            value={lore}
+            onChange={(e) => setLore(e.target.value)}
+            placeholder="Krótki zarys świata, klimatu, frakcji lub tła fabularnego..."
+            className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+          />
+        </div>
+
+        <MediaGalleryInput
+          value={gallery}
+          onChange={setGallery}
+          projectSlug="00_Gielda_Pomyslow"
+          maxItems={6}
+        />
+
+        <DevPlanEditor value={devPlan} onChange={setDevPlan} maxPhases={6} />
 
         <div>
           <label className="mb-2 block text-xs font-medium text-slate-300">

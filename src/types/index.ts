@@ -211,6 +211,37 @@ export const DEFAULT_BOARD_COLUMNS: BoardColumn[] = [
   { id: 'done', title: 'GOTOWE', color: 'emerald', kind: 'done' },
 ];
 
+export const GAME_SETTINGS = [
+  'Dark Fantasy',
+  'High Fantasy',
+  'Sci-Fi',
+  'Cyberpunk',
+  'Post-Apo',
+  'Military / Taktyczny',
+  'Horror / Thriller',
+  'Historyczny',
+  'Współczesny / Modern',
+  'Stylizowany / Bajkowy',
+  'Steampunk / Dieselpunk',
+  'Inny',
+] as const;
+
+export type GameSetting = (typeof GAME_SETTINGS)[number];
+
+export interface ProjectMediaItem {
+  id: string;
+  url: string;
+  driveFileId?: string;
+  caption?: string;
+  kind: 'screenshot' | 'concept_art';
+}
+
+export interface DevPlanPhase {
+  phase: string;
+  title: string;
+  items: string[];
+}
+
 export interface Project {
   id: string;
   slug: string;
@@ -218,6 +249,9 @@ export interface Project {
   tagline: string;
   description: string;
   genre: string;
+  setting?: GameSetting | string;
+  lore?: string;
+  gallery?: ProjectMediaItem[];
   perspective: string;
   engine: string;
   scopeLevel: ProjectScopeLevel;
@@ -462,6 +496,10 @@ export interface ProjectPitch {
   title: string;
   tagline: string;
   genre: string;
+  setting?: GameSetting | string;
+  lore?: string;
+  gallery?: ProjectMediaItem[];
+  devPlan?: DevPlanPhase[];
   perspective: string;
   engine: string;
   scopeLevel: ProjectScopeLevel;

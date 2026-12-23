@@ -862,6 +862,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         tagline: pitch.tagline,
         description: pitch.tagline,
         genre: pitch.genre,
+        ...(pitch.setting ? { setting: pitch.setting } : {}),
+        ...(pitch.lore ? { lore: pitch.lore } : {}),
+        ...(pitch.gallery && pitch.gallery.length > 0 ? { gallery: pitch.gallery } : {}),
         perspective: pitch.perspective,
         engine: pitch.engine,
         scopeLevel: pitch.scopeLevel,
@@ -876,18 +879,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           buildUrl: 'https://itch.io',
           driveUrl: 'https://drive.google.com',
         },
-        milestones: [
-          {
-            phase: 'Tydzień 1–2',
-            title: 'Szkielet & Graybox',
-            items: ['Grywalny core loop 30 sekund na szarych blokach'],
-          },
-          {
-            phase: 'Tydzień 3+',
-            title: 'Modułowe „Mięso”',
-            items: ['Podmiana assetów, warstwa audio/UI i playtesty'],
-          },
-        ],
+        milestones:
+          pitch.devPlan && pitch.devPlan.length > 0
+            ? pitch.devPlan
+            : [
+                {
+                  phase: 'Tydzień 1–2',
+                  title: 'Szkielet & Graybox',
+                  items: ['Grywalny core loop 30 sekund na szarych blokach'],
+                },
+                {
+                  phase: 'Tydzień 3+',
+                  title: 'Modułowe „Mięso”',
+                  items: ['Podmiana assetów, warstwa audio/UI i playtesty'],
+                },
+              ],
         createdAt: new Date().toISOString(),
       };
       const created = await wrapWrite(
@@ -914,6 +920,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         title: project.title.slice(0, 80),
         tagline: (project.tagline || project.description).slice(0, 180),
         genre: project.genre,
+        ...(project.setting ? { setting: project.setting } : {}),
+        ...(project.lore ? { lore: project.lore } : {}),
+        ...(project.gallery && project.gallery.length > 0 ? { gallery: project.gallery } : {}),
+        ...(project.milestones && project.milestones.length > 0
+          ? { devPlan: project.milestones }
+          : {}),
         perspective: project.perspective,
         engine: project.engine,
         scopeLevel: project.scopeLevel,

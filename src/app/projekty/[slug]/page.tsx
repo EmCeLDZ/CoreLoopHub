@@ -6,12 +6,15 @@ import { useParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   ExternalLink,
   FolderGit2,
   GraduationCap,
   HeartHandshake,
+  ImageIcon,
   Layers,
   LogOut,
+  Pencil,
   PlayCircle,
   ShieldCheck,
   UserPlus,
@@ -36,6 +39,9 @@ import { JoinProjectModal } from '@/components/projects/JoinProjectModal';
 import { TaskBoard } from '@/components/projects/TaskBoard';
 import { ProjectCredits } from '@/components/projects/ProjectCredits';
 import { CharacterModal } from '@/components/character/CharacterModal';
+import { CreateProjectModal } from '@/components/projects/CreateProjectModal';
+import { MediaGalleryLightbox } from '@/components/projects/MediaGalleryLightbox';
+import { resolveMediaUrl } from '@/components/projects/MediaGalleryInput';
 
 export default function ProjectDetailsPage() {
   const params = useParams<{ slug: string }>();
@@ -46,6 +52,7 @@ export default function ProjectDetailsPage() {
     projectMembers,
     users,
     loading,
+    editProject,
     joinProjectTeam,
     leaveProjectTeam,
   } = useData();
@@ -53,6 +60,7 @@ export default function ProjectDetailsPage() {
 
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinMode, setJoinMode] = useState<'join' | 'leave'>('join');
+  const [editProjectOpen, setEditProjectOpen] = useState(false);
   const [inspectedUser, setInspectedUser] = useState<UserProfile | null>(null);
   const [assignUserId, setAssignUserId] = useState('');
   const [assignRole, setAssignRole] = useState<GameRole>(GAME_ROLES[0]);
@@ -131,7 +139,19 @@ export default function ProjectDetailsPage() {
       </div>
 
       {/* Hero Projektu */}
-      <section className="bg-blueprint-grid rounded-2xl border border-slate-800 p-6 sm:p-8">
+      <section className="bg-blueprint-grid overflow-hidden rounded-2xl border border-slate-800">
+        {project.gallery && project.gallery.length > 0 && (
+          <div className="relative h-56 w-full border-b border-slate-800 bg-[#070a10] sm:h-72">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolveMediaUrl(project.gallery[0])}
+              alt={project.title}
+              className="h-full w-full object-cover opacity-90"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0b0e14] via-transparent to-transparent" />
+          </div>
+        )}
+        <div className="p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
           <div className="max-w-3xl space-y-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -142,6 +162,11 @@ export default function ProjectDetailsPage() {
               >
                 {project.status}
               </Badge>
+              {project.setting && (
+                <Badge variant="purple" mono>
+                  {project.setting}
+                </Badge>
+              )}
               <Badge variant="slate" mono>
                 {project.genre}
               </Badge>
@@ -169,6 +194,12 @@ export default function ProjectDetailsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {isPmOrAdmin && (
+              <Button variant="outline" size="lg" onClick={() => setEditProjectOpen(true)}>
+                <Pencil className="h-4 w-4" />
+                Edytuj projekt, Lore i Plan
+              </Button>
+            )}
             <Button variant="primary" size="lg" onClick={openJoinOrChange}>
               <UserPlus className="h-4 w-4" />
               {myMembership ? 'Zmień rolę w projekcie' : 'Dołącz swoją postacią'}
@@ -180,6 +211,7 @@ export default function ProjectDetailsPage() {
               </Button>
             )}
           </div>
+        </div>
         </div>
       </section>
 
@@ -252,6 +284,66 @@ export default function ProjectDetailsPage() {
             ))}
           </div>
         </Card>
+
+        {/* Lore i Świat Gry */}
+        {(project.lore || isPmOrAdmin) && (
+          <Card className="space-y-3 border-purple-500/25 bg-purple-950/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-5 w-5 text-purple-300" />
+                <h2 className="text-lg font-bold text-white">Lore i Świat Gry</h2>
+                {project.setting && (
+                  <Badge variant="purple" mono>
+                    {project.setting}
+                  </Badge>
+                )}
+              </div>
+              {isPmOrAdmin && (
+                <Button variant="ghost" size="sm" onClick={() => setEditProjectOpen(true)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edytuj lore
+                </Button>
+              )}
+            </div>
+            {project.lore ? (
+              <p className="whitespace-pre-line text-sm text-slate-200 leading-relaxed">
+                {project.lore}
+              </p>
+            ) : (
+              <p className="text-xs text-slate-400">
+                Brak opisu lore. Kliknij „Edytuj lore”, aby dodać zarys świata, frakcji lub tła
+                fabularnego.
+              </p>
+            )}
+          </Card>
+        )}
+
+        {/* Galeria: Screeny & Concept Arty */}
+        {((project.gallery && project.gallery.length > 0) || isPmOrAdmin) && (
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="h-5 w-5 text-sky-400" />
+                <h2 className="text-lg font-bold text-white">
+                  Galeria: Screeny & Concept Arty ({project.gallery?.length ?? 0})
+                </h2>
+              </div>
+              {isPmOrAdmin && (
+                <Button variant="outline" size="sm" onClick={() => setEditProjectOpen(true)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                  Zarządzaj galerią
+                </Button>
+              )}
+            </div>
+            {project.gallery && project.gallery.length > 0 ? (
+              <MediaGalleryLightbox items={project.gallery} />
+            ) : (
+              <p className="text-xs text-slate-400">
+                Brak grafik. Dodaj screeny z silnika lub concept arty, aby pokazać wizję projektu.
+              </p>
+            )}
+          </Card>
+        )}
       </section>
 
       {/* Skład Projektu (Team Slots) */}
@@ -566,6 +658,15 @@ export default function ProjectDetailsPage() {
         }
         onClose={() => setInspectedUser(null)}
       />
+
+      {isPmOrAdmin && (
+        <CreateProjectModal
+          open={editProjectOpen}
+          initialProject={project}
+          onClose={() => setEditProjectOpen(false)}
+          onSaveEdit={editProject}
+        />
+      )}
     </div>
   );
 }

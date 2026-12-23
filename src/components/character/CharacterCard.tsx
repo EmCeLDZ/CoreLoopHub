@@ -1,20 +1,72 @@
 import React from 'react';
-import { Clock, ExternalLink, GraduationCap, HeartHandshake, MessageSquare } from 'lucide-react';
+import {
+  Clock,
+  ExternalLink,
+  FolderKanban,
+  GraduationCap,
+  HeartHandshake,
+  MessageSquare,
+  Users,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { StatsRadarChart } from '@/components/character/StatsRadarChart';
-import { ROLE_SHORT_LABELS, type Project, type UserProfile } from '@/types';
+import {
+  ROLE_SHORT_LABELS,
+  type Project,
+  type ProjectMember,
+  type Team,
+  type UserProfile,
+} from '@/types';
 import { cn, sanitizeSafeUrl } from '@/lib/utils';
 import type { UserXpSummary } from '@/lib/xpSystem';
 
 interface CharacterCardProps {
   profile: UserProfile;
   projects?: Project[];
+  memberships?: ProjectMember[];
+  teams?: Team[];
   xpInfo?: UserXpSummary;
   compact?: boolean;
   showRadar?: boolean;
   onClick?: () => void;
 }
+
+const ACCENT_STYLES: Record<
+  string,
+  { bar: string; border: string; chip: string }
+> = {
+  sky: {
+    bar: 'bg-sky-400',
+    border: 'border-sky-500/35',
+    chip: 'border-sky-500/40 bg-sky-500/12 text-sky-200',
+  },
+  emerald: {
+    bar: 'bg-emerald-400',
+    border: 'border-emerald-500/35',
+    chip: 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200',
+  },
+  amber: {
+    bar: 'bg-amber-400',
+    border: 'border-amber-500/35',
+    chip: 'border-amber-500/40 bg-amber-500/12 text-amber-200',
+  },
+  purple: {
+    bar: 'bg-purple-400',
+    border: 'border-purple-500/35',
+    chip: 'border-purple-500/40 bg-purple-500/12 text-purple-200',
+  },
+  rose: {
+    bar: 'bg-rose-400',
+    border: 'border-rose-500/35',
+    chip: 'border-rose-500/40 bg-rose-500/12 text-rose-200',
+  },
+  cyan: {
+    bar: 'bg-cyan-400',
+    border: 'border-cyan-500/35',
+    chip: 'border-cyan-500/40 bg-cyan-500/12 text-cyan-200',
+  },
+};
 
 const STAT_LABELS: { key: keyof UserProfile['stats']; label: string }[] = [
   { key: 'tech', label: 'Technologia' },
@@ -28,6 +80,8 @@ const STAT_LABELS: { key: keyof UserProfile['stats']; label: string }[] = [
 export function CharacterCard({
   profile,
   projects = [],
+  memberships = [],
+  teams = [],
   xpInfo,
   compact = false,
   showRadar = true,
@@ -40,15 +94,30 @@ export function CharacterCard({
       ? 'amber'
       : 'red';
 
+  const primaryAccentKey =
+    projects.length > 0
+      ? projects[0].coverAccent && ACCENT_STYLES[projects[0].coverAccent]
+        ? projects[0].coverAccent
+        : 'sky'
+      : teams.length > 0
+      ? 'cyan'
+      : '';
+  const theme = primaryAccentKey ? ACCENT_STYLES[primaryAccentKey] : null;
+  const membershipByProject = new Map(memberships.map((m) => [m.projectId, m]));
+
   return (
     <Card
       glow={Boolean(onClick)}
       onClick={onClick}
       className={cn(
-        'flex flex-col gap-4',
+        'relative flex flex-col gap-4 overflow-hidden',
+        theme && theme.border,
         onClick && 'cursor-pointer hover:bg-[#141b2a]'
       )}
     >
+      {theme && (
+        <div className={cn('absolute inset-x-0 top-0 h-[3px]', theme.bar)} />
+      )}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3.5 min-w-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -115,6 +184,60 @@ export function CharacterCard({
           </div>
         </div>
       )}
+
+      {/* Wyraźne oznaczenie przydziału do Projektów i Teamów */}
+      <div className="space-y-1.5 rounded-xl border border-slate-800/80 bg-[#0b0e14]/70 px-3 py-2.5">
+        <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+          Przydział: Projekty & Zespoły
+        </p>
+        {projects.length === 0 && teams.length === 0 ? (
+          <Badge variant="slate" mono>
+            Wolny — do przydzielenia
+          </Badge>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {projects.map((proj) => {
+              const style = ACCENT_STYLES[proj.coverAccent] ?? ACCENT_STYLES.sky;
+              const mem = membershipByProject.get(proj.id);
+              const roleShort = mem
+                ? ROLE_SHORT_LABELS[mem.roleInProject] ?? mem.roleInProject
+                : null;
+              return (
+                <span
+                  key={proj.id}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium',
+                    style.chip
+                  )}
+                >
+                  <FolderKanban className="h-3 w-3 shrink-0" />
+                  <span className="truncate max-w-[140px]">{proj.title}</span>
+                  {roleShort && <span className="opacity-75">• {roleShort}</span>}
+                </span>
+              );
+            })}
+            {teams.map((team) => {
+              const slot = team.members.find((m) => m.userId === profile.uid);
+              const roleShort = slot
+                ? ROLE_SHORT_LABELS[slot.role] ?? slot.role
+                : null;
+              return (
+                <span
+                  key={team.id}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium',
+                    ACCENT_STYLES.cyan.chip
+                  )}
+                >
+                  <Users className="h-3 w-3 shrink-0" />
+                  <span className="truncate max-w-[140px]">{team.name}</span>
+                  {roleShort && <span className="opacity-75">• {roleShort}</span>}
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       <div className="space-y-1.5">
         <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
@@ -199,21 +322,6 @@ export function CharacterCard({
               {skill}
             </span>
           ))}
-        </div>
-      )}
-
-      {projects.length > 0 && (
-        <div className="border-t border-slate-800/80 pt-3">
-          <p className="mb-1.5 font-mono text-[11px] uppercase tracking-wider text-slate-500">
-            Projekty w ekipie
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {projects.map((proj) => (
-              <Badge key={proj.id} variant="sky" mono>
-                {proj.title}
-              </Badge>
-            ))}
-          </div>
         </div>
       )}
 

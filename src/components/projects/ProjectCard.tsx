@@ -2,10 +2,20 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Lightbulb, LogOut, UserPlus, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  ImageIcon,
+  Lightbulb,
+  ListChecks,
+  LogOut,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { resolveMediaUrl } from '@/components/projects/MediaGalleryInput';
 import { ROLE_SHORT_LABELS, type Project, type ProjectMember, type TaskItem } from '@/types';
 
 interface ProjectCardProps {
@@ -50,8 +60,27 @@ export function ProjectCard({
   const filledRoles = new Set(projMembers.map((m) => m.roleInProject));
 
   return (
-    <Card glow className="flex flex-col justify-between gap-5">
+    <Card glow className="flex flex-col justify-between gap-5 overflow-hidden">
       <div className="space-y-4">
+        {project.gallery && project.gallery.length > 0 && (
+          <Link
+            href={`/projekty/${project.slug}`}
+            className="group relative -mx-5 -mt-5 mb-1 block h-40 w-[calc(100%+2.5rem)] overflow-hidden border-b border-slate-800 bg-[#070a10] sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolveMediaUrl(project.gallery[0])}
+              alt={project.title}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+            <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-black/70 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur-sm">
+              <ImageIcon className="h-3 w-3 text-sky-400" />
+              {project.gallery.length}
+            </span>
+          </Link>
+        )}
+
         <div className="flex flex-wrap items-start justify-between gap-2">
           <Badge variant={statusVariant}>{project.status}</Badge>
           <div className="flex items-center gap-1.5">
@@ -83,6 +112,11 @@ export function ProjectCard({
         </div>
 
         <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+          {project.setting && (
+            <Badge variant="purple" mono>
+              {project.setting}
+            </Badge>
+          )}
           <Badge variant="slate" mono>
             {project.genre}
           </Badge>
@@ -93,6 +127,23 @@ export function ProjectCard({
             {project.engine}
           </Badge>
         </div>
+
+        {(project.lore || (project.milestones && project.milestones.length > 0)) && (
+          <div className="flex flex-wrap gap-3 font-mono text-[11px] text-slate-400">
+            {project.lore && (
+              <span className="inline-flex items-center gap-1 text-purple-300">
+                <BookOpen className="h-3 w-3" />
+                Lore
+              </span>
+            )}
+            {project.milestones && project.milestones.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-emerald-300">
+                <ListChecks className="h-3 w-3" />
+                Plan: {project.milestones.length} et.
+              </span>
+            )}
+          </div>
+        )}
 
         <div>
           <p className="mb-2 font-mono text-[11px] uppercase tracking-wider text-slate-500">

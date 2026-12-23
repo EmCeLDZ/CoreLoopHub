@@ -310,9 +310,13 @@ service cloud.firestore {
         && validStr(request.resource.data.title, 3, 80)
         && validStr(request.resource.data.tagline, 10, 180)
         && optStr(request.resource.data, 'genre', 60)
+        && optStr(request.resource.data, 'setting', 60)
+        && optStr(request.resource.data, 'lore', 2500)
         && optStr(request.resource.data, 'whyWeShipIt', 500)
         && optList(request.resource.data, 'coreLoopSteps', 6)
         && optList(request.resource.data, 'neededRoles', 15)
+        && optList(request.resource.data, 'gallery', 6)
+        && optList(request.resource.data, 'devPlan', 8)
       );
       allow update: if isAdmin() || (
         isSignedIn()
@@ -324,9 +328,13 @@ service cloud.firestore {
         && validStr(request.resource.data.title, 3, 80)
         && validStr(request.resource.data.tagline, 10, 180)
         && optStr(request.resource.data, 'genre', 60)
+        && optStr(request.resource.data, 'setting', 60)
+        && optStr(request.resource.data, 'lore', 2500)
         && optStr(request.resource.data, 'whyWeShipIt', 500)
         && optList(request.resource.data, 'coreLoopSteps', 6)
         && optList(request.resource.data, 'neededRoles', 15)
+        && optList(request.resource.data, 'gallery', 6)
+        && optList(request.resource.data, 'devPlan', 8)
       );
       allow delete: if isAdmin() || (isSignedIn() && resource.data.authorId == request.auth.uid);
     }
