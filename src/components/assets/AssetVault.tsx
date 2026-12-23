@@ -14,10 +14,14 @@ import {
   Folder,
   FolderOpen,
   HardDrive,
+  Heart,
   Image as ImageIcon,
+  LayoutGrid,
   Link2,
+  List,
   LogIn,
   Package,
+  Play,
   Plus,
   Search,
   ShieldCheck,
@@ -28,6 +32,7 @@ import {
 import {
   ASSET_FOLDERS,
   ASSET_STATUSES,
+  GLOBAL_BANK_PROJECT_ID,
   type AssetFolderId,
   type AssetItem,
   type AssetStatus,
@@ -75,7 +80,17 @@ export function AssetVault() {
 
   const { user, profile, loading: authLoading, isPmOrAdmin, isDemoMode, signInWithGoogle } =
     useAuth();
-  const { projects, tasks, users, assets, addAsset, editAsset, removeAsset } = useData();
+  const {
+    projects,
+    tasks,
+    users,
+    assets,
+    assetFavorites,
+    addAsset,
+    editAsset,
+    removeAsset,
+    toggleAssetFavorite,
+  } = useData();
   const { showToast } = useToast();
 
   const [driveStatus, setDriveStatus] = useState<DriveStatusResponse>({
@@ -94,9 +109,13 @@ export function AssetVault() {
   const [isDragging, setIsDragging] = useState(false);
   const [previewAsset, setPreviewAsset] = useState<AssetItem | null>(null);
 
-  const [selectedProjectId, setSelectedProjectId] = useState<string>(initialProjectParam);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    initialProjectParam || 'ALL'
+  );
   const [selectedFolderId, setSelectedFolderId] = useState<'ALL' | AssetFolderId>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | AssetStatus>('ALL');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [search, setSearch] = useState('');
 
   // Modal dodawania assetu
@@ -105,7 +124,7 @@ export function AssetVault() {
     'external_link'
   );
   const [filesQueue, setFilesQueue] = useState<File[]>([]);
-  const [formProjectId, setFormProjectId] = useState('');
+  const [formProjectId, setFormProjectId] = useState<string>(GLOBAL_BANK_PROJECT_ID);
   const [formFolderId, setFormFolderId] = useState<AssetFolderId>('01_Concept_2D_UI');
   const [formName, setFormName] = useState('');
   const [formVersion, setFormVersion] = useState('v1.0');
@@ -130,37 +149,75 @@ export function AssetVault() {
   }, []);
 
   useEffect(() => {
-    if (!selectedProjectId && projects.length > 0) {
-      setSelectedProjectId(initialProjectParam || projects[0].id);
+    if (initialProjectParam) {
+      setSelectedProjectId(initialProjectParam);
     }
-  }, [projects, selectedProjectId, initialProjectParam]);
+  }, [initialProjectParam]);
 
   useEffect(() => {
-    if (initialTaskParam && projects.length > 0) {
-      const targetProj = initialProjectParam || projects[0].id;
-      setFormProjectId(targetProj);
+    if (initialTaskParam) {
+      setFormProjectId(initialProjectParam || GLOBAL_BANK_PROJECT_ID);
       setFormTaskId(initialTaskParam);
       setFormFolderId('01_Concept_2D_UI');
       setUploadMode(driveStatus.configured ? 'drive_upload' : 'external_link');
       setUploadOpen(true);
     }
-  }, [initialTaskParam, initialProjectParam, projects, driveStatus.configured]);
+  }, [initialTaskParam, initialProjectParam, driveStatus.configured]);
 
-  const getAssetPreviewKind = (
-    asset: AssetItem
+  const getMediaKindFromName = (
+    name: string
   ): 'model3d' | 'image' | 'audio' | 'video' | 'doc' | null => {
-    if (!asset.driveFileId) return null;
-    const lower = asset.name.toLowerCase();
-    if (/\.(glb|gltf)$/.test(lower)) return 'model3d';
-    if (/\.(png|jpe?g|webp|svg|gif)$/.test(lower)) return 'image';
-    if (/\.(mp3|wav|ogg|flac)$/.test(lower)) return 'audio';
-    if (/\.(mp4|webm)$/.test(lower)) return 'video';
-    if (/\.(pdf|txt|md)$/.test(lower)) return 'doc';
+    const clean = name.toLowerCase().split('?')[0].split('#')[0];
+    if (/\.(glb|gltf)$/.test(clean)) return 'model3d';
+    if (/\.(png|jpe?g|webp|svg|gif)$/.test(clean)) return 'image';
+    if (/\.(mp3|wav|ogg|flac)$/.test(clean)) return 'audio';
+    if (/\.(mp4|webm)$/.test(clean)) return 'video';
+    if (/\.(pdf|txt|md)$/.test(clean)) return 'doc';
+    return null;
+  };
+
+  const getAssetPreviewSource = (
+    asset: AssetItem
+  ): {
+    kind: 'model3d' | 'image' | 'audio' | 'video' | 'doc';
+    src: string;
+    driveDocId?: string;
+    label: string;
+  } | null => {
+    if (asset.previewFileId && asset.previewFileName) {
+      const kind = getMediaKindFromName(asset.previewFileName);
+      if (kind) {
+        return {
+          kind,
+          src: `/api/drive/stream/${encodeURIComponent(asset.previewFileId)}`,
+          driveDocId: asset.previewFileId,
+          label: asset.previewFileName,
+        };
+      }
+    }
+    if (asset.driveFileId) {
+      const kind = getMediaKindFromName(asset.name);
+      if (kind) {
+        return {
+          kind,
+          src: `/api/drive/stream/${encodeURIComponent(asset.driveFileId)}`,
+          driveDocId: asset.driveFileId,
+          label: asset.name,
+        };
+      }
+    }
+    const safeUrl = sanitizeSafeUrl(asset.fileUrl);
+    if (safeUrl) {
+      const extKind = getMediaKindFromName(safeUrl) || getMediaKindFromName(asset.name);
+      if (extKind && extKind !== 'doc' && !safeUrl.includes('drive.google.com/drive/folders')) {
+        return { kind: extKind, src: safeUrl, label: asset.name };
+      }
+    }
     return null;
   };
 
   const canPreviewDriveAsset = (asset: AssetItem): boolean => {
-    return getAssetPreviewKind(asset) !== null;
+    return getAssetPreviewSource(asset) !== null;
   };
 
   const handleCopyAssetLink = async (url: string) => {
@@ -176,11 +233,24 @@ export function AssetVault() {
   const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
 
+  const favoriteCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const f of assetFavorites) {
+      map.set(f.assetId, (map.get(f.assetId) ?? 0) + 1);
+    }
+    return map;
+  }, [assetFavorites]);
+
+  const myFavoriteIds = useMemo(() => {
+    const uid = user?.uid ?? (isDemoMode ? 'demo-emce' : '');
+    return new Set(assetFavorites.filter((f) => f.userId === uid).map((f) => f.assetId));
+  }, [assetFavorites, user?.uid, isDemoMode]);
+
   const projectAssets = useMemo(
     () =>
-      selectedProjectId
-        ? assets.filter((a) => a.projectId === selectedProjectId)
-        : assets,
+      selectedProjectId === 'ALL'
+        ? assets
+        : assets.filter((a) => a.projectId === selectedProjectId),
     [assets, selectedProjectId]
   );
 
@@ -189,6 +259,7 @@ export function AssetVault() {
       .filter((a) => {
         if (selectedFolderId !== 'ALL' && a.folderId !== selectedFolderId) return false;
         if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
+        if (onlyFavorites && !myFavoriteIds.has(a.id)) return false;
         if (search.trim()) {
           const q = search.toLowerCase();
           const ok =
@@ -202,10 +273,12 @@ export function AssetVault() {
       .sort(
         (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
       );
-  }, [projectAssets, selectedFolderId, statusFilter, search]);
+  }, [projectAssets, selectedFolderId, statusFilter, onlyFavorites, myFavoriteIds, search]);
 
   const openAddModal = () => {
-    setFormProjectId(selectedProjectId || projects[0]?.id || '');
+    setFormProjectId(
+      selectedProjectId === 'ALL' ? GLOBAL_BANK_PROJECT_ID : selectedProjectId
+    );
     setFormFolderId(selectedFolderId === 'ALL' ? '01_Concept_2D_UI' : selectedFolderId);
     setFormName('');
     setFormVersion('v1.0');
@@ -243,17 +316,17 @@ export function AssetVault() {
     e.preventDefault();
     if (!user && !isDemoMode) return;
 
-    const targetProject = projectMap.get(formProjectId);
-    if (!targetProject) {
-      showToast('Wybierz projekt docelowy', 'warning');
-      return;
-    }
+    const isGlobalBank = formProjectId === GLOBAL_BANK_PROJECT_ID;
+    const targetProject = isGlobalBank ? undefined : projectMap.get(formProjectId);
+    const projectSlug = targetProject?.slug || '00_Bank_Wspolny';
 
     setSubmitting(true);
     setUploadError(null);
     try {
       let finalUrl = '';
       let driveFileId: string | undefined;
+      let previewFileId: string | undefined;
+      let previewFileName: string | undefined;
       let mimeType: string | undefined;
       let fileSizeBytes: number | undefined;
       let finalName = formName.trim();
@@ -290,6 +363,7 @@ export function AssetVault() {
 
         let totalPackBytes = 0;
         let lastPackFolderUrl = '';
+        let previewRank = 99;
         let singleDriveData: {
           fileUrl: string;
           driveFileId: string;
@@ -312,7 +386,7 @@ export function AssetVault() {
               fileName: currentFile.name,
               mimeType: currentFile.type || 'application/octet-stream',
               fileSize: currentFile.size,
-              projectSlug: targetProject.slug,
+              projectSlug,
               folderId: formFolderId,
               uploaderName: profile?.displayName || user.displayName || '',
               ...(isPack ? { packName: packTitle } : {}),
@@ -406,6 +480,23 @@ export function AssetVault() {
           totalPackBytes += currentFile.size;
           if (!isPack) {
             singleDriveData = data;
+          } else {
+            const kind = getMediaKindFromName(currentFile.name);
+            const rank =
+              kind === 'model3d'
+                ? 1
+                : kind === 'image'
+                ? 2
+                : kind === 'audio'
+                ? 3
+                : kind === 'video'
+                ? 4
+                : 99;
+            if (rank < previewRank && data.driveFileId) {
+              previewRank = rank;
+              previewFileId = data.driveFileId;
+              previewFileName = currentFile.name;
+            }
           }
         }
 
@@ -446,6 +537,7 @@ export function AssetVault() {
         description: formDesc.trim(),
         fileUrl: finalUrl,
         ...(driveFileId ? { driveFileId } : {}),
+        ...(previewFileId ? { previewFileId, previewFileName } : {}),
         ...(mimeType ? { mimeType } : {}),
         ...(fileSizeBytes ? { fileSizeBytes } : {}),
         version: formVersion.trim() || 'v1.0',
@@ -563,6 +655,8 @@ export function AssetVault() {
               }}
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
             >
+              <option value="ALL">Wszystkie zasoby (cały Bank)</option>
+              <option value={GLOBAL_BANK_PROJECT_ID}>Wspólny Bank (bez projektu)</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title}
@@ -639,7 +733,7 @@ export function AssetVault() {
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(['ALL', ...ASSET_STATUSES] as const).map((st) => (
                 <button
                   key={st}
@@ -654,31 +748,297 @@ export function AssetVault() {
                   {st === 'ALL' ? 'Wszystkie' : st}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setOnlyFavorites((prev) => !prev)}
+                className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 font-mono text-[11px] transition-colors ${
+                  onlyFavorites
+                    ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
+                    : 'border-slate-800 bg-[#0b0e14] text-slate-400 hover:text-white'
+                }`}
+                title="Pokaż tylko ulubione"
+              >
+                <Heart className={`h-3.5 w-3.5 ${onlyFavorites ? 'fill-rose-400 text-rose-400' : ''}`} />
+                Ulubione
+              </button>
+              <div className="ml-1 inline-flex rounded-md border border-slate-800 bg-[#0b0e14] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={`rounded p-1 transition-colors ${
+                    viewMode === 'grid'
+                      ? 'bg-[rgb(var(--cl-accent-rgb)/0.18)] text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                  title="Widok siatki"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={`rounded p-1 transition-colors ${
+                    viewMode === 'list'
+                      ? 'bg-[rgb(var(--cl-accent-rgb)/0.18)] text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                  title="Widok listy"
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </Card>
 
           {visibleAssets.length === 0 ? (
             <EmptyState
               icon={CloudUpload}
-              title="Brak assetów w tym folderze"
-              description="Wrzuć pierwszy plik graficzny, model 3D, dźwięk lub dokumentację, aby nie zaśmiecać repozytorium kodu."
+              title={onlyFavorites ? 'Brak ulubionych assetów' : 'Brak assetów w tym folderze'}
+              description={
+                onlyFavorites
+                  ? 'Kliknij serduszko przy wybranym zasobie, aby zapisać go tutaj pod ręką.'
+                  : 'Wrzuć pierwszy plik graficzny, model 3D, dźwięk lub dokumentację do Wspólnego Banku albo wybranego projektu.'
+              }
               action={
-                <Button variant="primary" size="sm" onClick={openAddModal}>
-                  <Plus className="h-4 w-4" />
-                  Dodaj pierwszy asset
-                </Button>
+                onlyFavorites ? (
+                  <Button variant="secondary" size="sm" onClick={() => setOnlyFavorites(false)}>
+                    Pokaż wszystkie assety
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="sm" onClick={openAddModal}>
+                    <Plus className="h-4 w-4" />
+                    Dodaj pierwszy asset
+                  </Button>
+                )
               }
             />
           ) : (
-            <div className="space-y-3">
+            <div
+              className={
+                viewMode === 'grid'
+                  ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3'
+                  : 'space-y-3'
+              }
+            >
               {visibleAssets.map((asset) => {
                 const Icon = getFolderIcon(asset.folderId);
                 const uploader = userMap.get(asset.uploaderId);
                 const linkedTask = asset.taskId ? taskMap.get(asset.taskId) : undefined;
+                const linkedProj =
+                  asset.projectId && asset.projectId !== GLOBAL_BANK_PROJECT_ID
+                    ? projectMap.get(asset.projectId)
+                    : undefined;
                 const safeUrl = sanitizeSafeUrl(asset.fileUrl);
+                const previewInfo = getAssetPreviewSource(asset);
+                const favCount = favoriteCounts.get(asset.id) ?? 0;
+                const isFav = myFavoriteIds.has(asset.id);
                 const canModify = Boolean(
                   user && (isPmOrAdmin || asset.uploaderId === user.uid)
                 );
+
+                if (viewMode === 'grid') {
+                  return (
+                    <Card key={asset.id} glow className="flex flex-col overflow-hidden p-0">
+                      {/* Multimedialny nagłówek karty */}
+                      <div className="relative border-b border-slate-800/80 bg-[#070a10]">
+                        {previewInfo?.kind === 'image' ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewAsset(asset)}
+                            className="block w-full overflow-hidden"
+                            title="Powiększ obraz"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={previewInfo.src}
+                              alt={asset.name}
+                              loading="lazy"
+                              className="h-40 w-full object-cover transition-transform duration-300 hover:scale-105"
+                            />
+                          </button>
+                        ) : previewInfo?.kind === 'audio' ? (
+                          <div className="flex h-40 flex-col items-center justify-center gap-3 px-4">
+                            <FileAudio className="h-8 w-8 text-amber-400" />
+                            <audio
+                              controls
+                              preload="none"
+                              src={previewInfo.src}
+                              className="h-9 w-full"
+                            />
+                          </div>
+                        ) : previewInfo?.kind === 'model3d' ? (
+                          <div className="flex h-40 flex-col items-center justify-center gap-3 px-4 text-center">
+                            <Box className="h-9 w-9 text-cyan-400" />
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => setPreviewAsset(asset)}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              Otwórz podgląd 3D
+                            </Button>
+                          </div>
+                        ) : previewInfo?.kind === 'video' ? (
+                          <div className="flex h-40 flex-col items-center justify-center gap-3 px-4 text-center">
+                            <Play className="h-9 w-9 text-purple-400" />
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setPreviewAsset(asset)}
+                            >
+                              <Play className="h-3.5 w-3.5" />
+                              Odtwórz wideo
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex h-28 flex-col items-center justify-center gap-2 px-4 text-center">
+                            <Icon className="h-8 w-8 text-slate-500" />
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                              {asset.folderId}
+                            </span>
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            user && void toggleAssetFavorite(asset.id, user.uid, isFav)
+                          }
+                          disabled={!user}
+                          className={`absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border px-2 py-1 font-mono text-[11px] backdrop-blur-md transition-colors ${
+                            isFav
+                              ? 'border-rose-500/60 bg-rose-950/70 text-rose-200'
+                              : 'border-slate-700/80 bg-black/60 text-slate-300 hover:border-rose-400/50 hover:text-white'
+                          }`}
+                          title={isFav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
+                        >
+                          <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-rose-400 text-rose-400' : ''}`} />
+                          {favCount > 0 && <span>{favCount}</span>}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-1 flex-col gap-3 p-4">
+                        <div className="min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="sky" mono>
+                              {asset.version}
+                            </Badge>
+                            {linkedProj ? (
+                              <Badge variant="amber" mono>
+                                {linkedProj.title}
+                              </Badge>
+                            ) : (
+                              <Badge variant="slate" mono>
+                                Wspólny Bank
+                              </Badge>
+                            )}
+                            {previewInfo?.kind === 'model3d' && (
+                              <Badge variant="emerald" mono>
+                                MODEL 3D
+                              </Badge>
+                            )}
+                          </div>
+                          <h3 className="truncate text-sm font-bold text-white" title={asset.name}>
+                            {asset.name}
+                          </h3>
+                          {asset.description && (
+                            <p className="line-clamp-2 text-xs text-slate-400 leading-relaxed">
+                              {asset.description}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-500">
+                            <span>{uploader?.displayName ?? 'Twórca'}</span>
+                            {asset.fileSizeBytes ? (
+                              <>
+                                <span>•</span>
+                                <span>{formatBytesPL(asset.fileSizeBytes)}</span>
+                              </>
+                            ) : null}
+                            {linkedTask && (
+                              <>
+                                <span>•</span>
+                                <span className="truncate text-amber-300">
+                                  Task: {linkedTask.title}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/70 pt-3">
+                          {canModify ? (
+                            <select
+                              value={asset.status}
+                              onChange={(e) =>
+                                editAsset(asset.id, { status: e.target.value as AssetStatus })
+                              }
+                              className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2 py-1 font-mono text-[11px] text-white focus:border-[var(--cl-accent)] focus:outline-none"
+                            >
+                              {ASSET_STATUSES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <Badge
+                              variant={
+                                asset.status === 'Zatwierdzone'
+                                  ? 'emerald'
+                                  : asset.status === 'Do przeglądu'
+                                  ? 'amber'
+                                  : 'slate'
+                              }
+                            >
+                              {asset.status}
+                            </Badge>
+                          )}
+
+                          <div className="flex items-center gap-1">
+                            {previewInfo && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setPreviewAsset(asset)}
+                                title="Podgląd"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                            {safeUrl && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleCopyAssetLink(safeUrl)}
+                                title="Kopiuj link"
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                            {safeUrl && (
+                              <a href={safeUrl} target="_blank" rel="noopener noreferrer">
+                                <Button variant="ghost" size="sm" title="Otwórz w nowej karcie">
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                </Button>
+                              </a>
+                            )}
+                            {canModify && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeAsset(asset.id)}
+                                className="text-slate-500 hover:text-red-400"
+                                title="Usuń wpis"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                }
 
                 return (
                   <Card key={asset.id} glow className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -701,6 +1061,15 @@ export function AssetVault() {
                           <Badge variant="sky" mono>
                             {asset.version}
                           </Badge>
+                          {linkedProj ? (
+                            <Badge variant="amber" mono>
+                              {linkedProj.title}
+                            </Badge>
+                          ) : (
+                            <Badge variant="slate" mono>
+                              Wspólny Bank
+                            </Badge>
+                          )}
                           <Badge
                             variant={
                               asset.storageSource === 'google_drive' ? 'emerald' : 'slate'
@@ -741,6 +1110,23 @@ export function AssetVault() {
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          user && void toggleAssetFavorite(asset.id, user.uid, isFav)
+                        }
+                        disabled={!user}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 font-mono text-[11px] transition-colors ${
+                          isFav
+                            ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
+                            : 'border-slate-700 bg-[#0b0e14] text-slate-400 hover:text-white'
+                        }`}
+                        title={isFav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
+                      >
+                        <Heart className={`h-3.5 w-3.5 ${isFav ? 'fill-rose-400 text-rose-400' : ''}`} />
+                        {favCount > 0 && <span>{favCount}</span>}
+                      </button>
+
                       {canModify ? (
                         <select
                           value={asset.status}
@@ -825,8 +1211,9 @@ export function AssetVault() {
       <Modal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
+        closeOnBackdrop={false}
         title="Dodaj asset do Magazynu"
-        subtitle="Wszystkie pliki są uporządkowane według projektu i kategorii — bez zaśmiecania repozytorium kodu."
+        subtitle="Możesz wrzucić zasób do Wspólnego Banku (bez projektu) albo przypisać go do konkretnego projektu i zadania."
         maxWidth="xl"
       >
         <form onSubmit={handleAddSubmit} className="space-y-4">
@@ -993,9 +1380,8 @@ export function AssetVault() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-300">Projekt *</label>
+              <label className="mb-1 block text-xs font-medium text-slate-300">Projekt</label>
               <select
-                required
                 value={formProjectId}
                 onChange={(e) => {
                   setFormProjectId(e.target.value);
@@ -1003,6 +1389,7 @@ export function AssetVault() {
                 }}
                 className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
               >
+                <option value={GLOBAL_BANK_PROJECT_ID}>Wspólny Bank (bez projektu)</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.title}
@@ -1036,6 +1423,7 @@ export function AssetVault() {
               </label>
               <input
                 type="text"
+                maxLength={160}
                 required={uploadMode === 'external_link'}
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
@@ -1047,6 +1435,7 @@ export function AssetVault() {
               <label className="mb-1 block text-xs font-medium text-slate-300">Wersja</label>
               <input
                 type="text"
+                maxLength={30}
                 value={formVersion}
                 onChange={(e) => setFormVersion(e.target.value)}
                 placeholder="v1.0"
@@ -1095,6 +1484,7 @@ export function AssetVault() {
             </label>
             <textarea
               rows={2}
+              maxLength={800}
               value={formDesc}
               onChange={(e) => setFormDesc(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
@@ -1135,43 +1525,47 @@ export function AssetVault() {
         }
         maxWidth="2xl"
       >
-        {previewAsset?.driveFileId && (() => {
-          const previewKind = getAssetPreviewKind(previewAsset);
-          const streamUrl = `/api/drive/stream/${encodeURIComponent(previewAsset.driveFileId)}`;
+        {previewAsset && (() => {
+          const previewInfo = getAssetPreviewSource(previewAsset);
+          if (!previewInfo) return null;
           return (
             <div className="space-y-3">
               <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0b0e14]">
-                {previewKind === 'model3d' ? (
-                  <ModelPreview3D src={streamUrl} alt={previewAsset.name} />
-                ) : previewKind === 'image' ? (
+                {previewInfo.kind === 'model3d' ? (
+                  <ModelPreview3D src={previewInfo.src} alt={previewInfo.label} />
+                ) : previewInfo.kind === 'image' ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={streamUrl}
-                    alt={previewAsset.name}
+                    src={previewInfo.src}
+                    alt={previewInfo.label}
                     className="mx-auto max-h-[65vh] w-full object-contain"
                   />
-                ) : previewKind === 'audio' ? (
+                ) : previewInfo.kind === 'audio' ? (
                   <div className="flex flex-col items-center gap-4 p-8">
-                    <FileAudio className="h-12 w-12 text-slate-400" />
-                    <audio controls autoPlay src={streamUrl} className="w-full max-w-lg" />
+                    <FileAudio className="h-12 w-12 text-amber-400" />
+                    <p className="font-mono text-xs text-slate-300">{previewInfo.label}</p>
+                    <audio controls autoPlay src={previewInfo.src} className="w-full max-w-lg" />
                   </div>
-                ) : previewKind === 'video' ? (
+                ) : previewInfo.kind === 'video' ? (
                   <video
                     controls
                     autoPlay
-                    src={streamUrl}
+                    src={previewInfo.src}
                     className="max-h-[65vh] w-full"
                   />
-                ) : (
+                ) : previewInfo.driveDocId ? (
                   <iframe
-                    src={`https://drive.google.com/file/d/${encodeURIComponent(previewAsset.driveFileId)}/preview`}
+                    src={`https://drive.google.com/file/d/${encodeURIComponent(previewInfo.driveDocId)}/preview`}
                     className="h-[60vh] w-full border-0"
                     allow="autoplay"
-                    title={previewAsset.name}
+                    title={previewInfo.label}
                   />
-                )}
+                ) : null}
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-[11px] text-slate-400">
+                  {previewInfo.label}
+                </span>
                 <a
                   href={sanitizeSafeUrl(previewAsset.fileUrl)}
                   target="_blank"

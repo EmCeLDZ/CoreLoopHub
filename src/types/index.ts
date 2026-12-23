@@ -315,6 +315,8 @@ export interface HubEvent {
   agenda: string[];
   projectId?: string;
   callUrl?: string;
+  archived?: boolean;
+  hiddenFromBoard?: boolean;
   createdBy: string;
 }
 
@@ -389,6 +391,8 @@ export const ASSET_STATUSES = [
 
 export type AssetStatus = (typeof ASSET_STATUSES)[number];
 
+export const GLOBAL_BANK_PROJECT_ID = 'global';
+
 export interface AssetItem {
   id: string;
   projectId: string;
@@ -397,6 +401,8 @@ export interface AssetItem {
   description: string;
   fileUrl: string;
   driveFileId?: string;
+  previewFileId?: string;
+  previewFileName?: string;
   mimeType?: string;
   fileSizeBytes?: number;
   version: string;
@@ -404,6 +410,32 @@ export interface AssetItem {
   uploaderId: string;
   taskId?: string;
   storageSource: 'google_drive' | 'external_link';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssetFavorite {
+  id: string;
+  assetId: string;
+  userId: string;
+  createdAt: string;
+}
+
+export interface TeamMemberSlot {
+  userId: string;
+  role: GameRole;
+  note?: string;
+  addedAt: string;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  description: string;
+  projectId?: string;
+  neededRoles: GameRole[];
+  members: TeamMemberSlot[];
+  createdBy: string;
   createdAt: string;
   updatedAt: string;
 }

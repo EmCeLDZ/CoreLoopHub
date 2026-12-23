@@ -26,7 +26,9 @@ export function AdminDashboard() {
   const {
     users,
     projects,
+    projectMembers,
     projectPitches,
+    teams,
     tasks,
     polls,
     events,
@@ -41,6 +43,7 @@ export function AdminDashboard() {
     removePoll,
     removeEvent,
     removeAnnouncement,
+    purgeOrphanedData,
   } = useData();
 
   const [createProjOpen, setCreateProjOpen] = useState(false);
@@ -72,8 +75,30 @@ export function AdminDashboard() {
     .filter((item) => item.blocker.level !== 'ok')
     .sort((a, b) => b.blocker.hoursSinceUpdate - a.blocker.hoursSinceUpdate);
 
+  const orphanedTasks = tasks.filter((t) => !projectMap.has(t.projectId));
+  const orphanedMembers = projectMembers.filter((m) => !projectMap.has(m.projectId));
+
   return (
     <div className="space-y-8">
+      {(orphanedTasks.length > 0 || orphanedMembers.length > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-500/45 bg-amber-950/20 p-4 text-sm text-amber-100">
+          <div className="space-y-1">
+            <p className="font-semibold text-amber-200">
+              Wykryto osierocone dane po usuniętych projektach
+            </p>
+            <p className="text-xs text-amber-100/80">
+              Zadania bez projektu: <strong>{orphanedTasks.length}</strong> • Przypisania do
+              usuniętych projektów: <strong>{orphanedMembers.length}</strong>. Assety zostaną
+              bezpiecznie przeniesione do Wspólnego Banku.
+            </p>
+          </div>
+          <Button variant="danger" size="sm" onClick={() => void purgeOrphanedData()}>
+            <Trash2 className="h-4 w-4" />
+            Wyczyść osierocone dane ({orphanedTasks.length} zadań, {orphanedMembers.length}{' '}
+            przypisań)
+          </Button>
+        </div>
+      )}
       {isDemoMode && (
         <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-4 text-sm text-sky-100">
           <strong>Podgląd Panelu Admina w trybie Demo:</strong> widzisz wszystkie narzędzia
@@ -84,7 +109,7 @@ export function AdminDashboard() {
       )}
 
       {/* Statystyki i Seed */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card className="space-y-1">
           <span className="font-mono text-xs text-slate-500">ZAGROŻONE ZADANIA (&gt;48h)</span>
           <p className="font-mono text-2xl font-bold text-amber-400">{atRiskTasks.length}</p>
@@ -103,6 +128,13 @@ export function AdminDashboard() {
             {projectPitches.filter((p) => p.status === 'voting').length}
           </p>
         </Card>
+        <Link href="/centrum?tab=teams" className="block">
+          <Card className="h-full space-y-1 transition-colors hover:border-[rgb(var(--cl-accent-rgb)/0.5)]">
+            <span className="font-mono text-xs text-slate-500">ZESPOŁY (TEAMY)</span>
+            <p className="font-mono text-2xl font-bold text-cyan-300">{teams.length}</p>
+            <span className="block text-[11px] text-sky-400">Otwórz kreator →</span>
+          </Card>
+        </Link>
       </div>
 
       {/* Sekcja Anti-Blocker */}

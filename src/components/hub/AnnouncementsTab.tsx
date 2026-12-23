@@ -38,7 +38,7 @@ export function AnnouncementsTab() {
   const [annPinned, setAnnPinned] = useState(true);
 
   const [retroOpen, setRetroOpen] = useState(false);
-  const [cycleLabel, setCycleLabel] = useState('Cykl #1 — Retro');
+  const [cycleLabel, setCycleLabel] = useState('Cykl #1 — Podsumowanie');
   const [workedWellText, setWorkedWellText] = useState('');
   const [blockedUsText, setBlockedUsText] = useState('');
 
@@ -176,21 +176,21 @@ export function AnnouncementsTab() {
         )}
       </section>
 
-      {/* Ewolucja Workflow (Retro) */}
+      {/* Podsumowania Cykli i Wnioski */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-white">
-              Ewolucja Workflow (v1.0 → v2.0)
+              Podsumowania Cykli i Wnioski
             </h2>
             <p className="text-sm text-slate-400">
-              Po każdym cyklu zapisujemy krótko: co zostaje, a co nas zablokowało i wyrzucamy.
+              Po każdym cyklu zapisujemy krótko, co zadziałało, a co zmieniamy w kolejnym etapie.
             </p>
           </div>
           {isPmOrAdmin && (
             <Button variant="outline" size="sm" onClick={() => setRetroOpen(true)}>
               <RefreshCcw className="h-4 w-4" />
-              Dodaj wpis Retro
+              Dodaj podsumowanie cyklu
             </Button>
           )}
         </div>
@@ -238,6 +238,7 @@ export function AnnouncementsTab() {
       <Modal
         open={annOpen}
         onClose={() => setAnnOpen(false)}
+        closeOnBackdrop={false}
         title="Nowe ogłoszenie"
         subtitle="Publikacja widoczna dla całej społeczności CoreLoop Project."
       >
@@ -247,6 +248,7 @@ export function AnnouncementsTab() {
             <input
               type="text"
               required
+              maxLength={160}
               value={annTitle}
               onChange={(e) => setAnnTitle(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
@@ -257,6 +259,7 @@ export function AnnouncementsTab() {
             <textarea
               rows={4}
               required
+              maxLength={2000}
               value={annContent}
               onChange={(e) => setAnnContent(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
@@ -283,7 +286,8 @@ export function AnnouncementsTab() {
       <Modal
         open={retroOpen}
         onClose={() => setRetroOpen(false)}
-        title="Nowy wpis Retrospektywy Cyklu"
+        closeOnBackdrop={false}
+        title="Nowe Podsumowanie Cyklu"
         subtitle="Podsumuj krótko: co zostaje w procesie, a co zmieniamy."
       >
         <form onSubmit={handleSaveRetro} className="space-y-4">
@@ -294,6 +298,7 @@ export function AnnouncementsTab() {
             <input
               type="text"
               required
+              maxLength={100}
               value={cycleLabel}
               onChange={(e) => setCycleLabel(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
@@ -305,6 +310,7 @@ export function AnnouncementsTab() {
             </label>
             <textarea
               rows={3}
+              maxLength={1500}
               value={workedWellText}
               onChange={(e) => setWorkedWellText(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
@@ -316,6 +322,7 @@ export function AnnouncementsTab() {
             </label>
             <textarea
               rows={3}
+              maxLength={1500}
               value={blockedUsText}
               onChange={(e) => setBlockedUsText(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
@@ -325,7 +332,7 @@ export function AnnouncementsTab() {
             <Button type="button" variant="ghost" onClick={() => setRetroOpen(false)}>
               Anuluj
             </Button>
-            <Button type="submit">Zapisz retro</Button>
+            <Button type="submit">Zapisz podsumowanie</Button>
           </div>
         </form>
       </Modal>

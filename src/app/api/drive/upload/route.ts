@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ASSET_FOLDERS } from '@/types';
 import {
-  MAX_DIRECT_UPLOAD_BYTES,
+  checkAndRecordDailyQuota,
   ensureDriveSubfolder,
   ensureUserDriveSubfolder,
   getDriveAccessToken,
@@ -12,6 +12,9 @@ import {
   uploadBufferToDrive,
   verifyFirebaseIdToken,
 } from '@/lib/googleDriveServer';
+import { checkRateLimit } from '@/lib/rateLimit';
+
+const MAX_PROXY_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB limit dla starszego proxy RAM
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,6 +38,14 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: 'Wymagane zalogowanie kontem Google (nieprawidłowy token).' },
       { status: 401 }
+    );
+  }
+
+  const rl = checkRateLimit('drive-upload', verifiedUser.uid, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Zbyt wiele prób przesyłania. Odczekaj chwilę.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
     );
   }
 
@@ -63,13 +74,18 @@ export async function POST(request: Request) {
       );
     }
 
-    if (file.size <= 0 || file.size > MAX_DIRECT_UPLOAD_BYTES) {
+    if (file.size <= 0 || file.size > MAX_PROXY_UPLOAD_BYTES) {
       return NextResponse.json(
         {
-          error: `Rozmiar pliku przekracza limit ${Math.round(MAX_DIRECT_UPLOAD_BYTES / (1024 * 1024))} MB dla bezpośredniego uploadu. Większe paczki wrzuć jako link z Dysku Google.`,
+          error: 'Rozmiar pliku przekracza limit 25 MB dla tego endpointu. Użyj uploadu w paczkach (Resumable) lub dodaj link.',
         },
         { status: 413 }
       );
+    }
+
+    const quota = checkAndRecordDailyQuota(verifiedUser.uid, file.size);
+    if (!quota.allowed) {
+      return NextResponse.json({ error: quota.error }, { status: 429 });
     }
 
     if (!isAllowedAssetFilename(file.name)) {

@@ -198,7 +198,7 @@ export const SEED_USERS: UserProfile[] = [
     displayName: 'Ola_Loop',
     discordHandle: '@ola_loop',
     avatarUrl: PRESET_AVATARS[1].url,
-    bio: 'Pomagam pilnować zakresu, prowadzę krótkie retrospektywy i dbam o to, by nikt nie siedział cicho z blokerem dłużej niż 48h.',
+    bio: 'Pomagam pilnować zakresu, prowadzę krótkie podsumowania cykli i dbam o to, by nikt nie siedział cicho z blokerem dłużej niż 48h.',
     portfolioLinks: {
       github: 'https://github.com',
     },

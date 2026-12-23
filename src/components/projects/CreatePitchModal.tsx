@@ -22,6 +22,27 @@ interface CreatePitchModalProps {
 
 const ENGINES = ['Dowolny', 'Unreal Engine 5', 'Unity', 'Godot'];
 const PERSPECTIVES = ['FPP', 'TPP', 'Top-Down', '2D', 'Izometryczna'];
+const PITCH_DRAFT_KEY = 'coreloop_pitch_draft';
+
+interface PitchDraft {
+  title: string;
+  tagline: string;
+  genre: string;
+  perspective: string;
+  engine: string;
+  scopeLevel: ProjectScopeLevel;
+  coreLoopText: string;
+  whyWeShipIt: string;
+  neededRoles: GameRole[];
+}
+
+function clearPitchDraft() {
+  try {
+    sessionStorage.removeItem(PITCH_DRAFT_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function CreatePitchModal({
   open,
@@ -61,19 +82,69 @@ export function CreatePitchModal({
       setCoreLoopText(initialPitch.coreLoopSteps.join('\n'));
       setWhyWeShipIt(initialPitch.whyWeShipIt);
       setNeededRoles(initialPitch.neededRoles);
-    } else {
-      setTitle('');
-      setTagline('');
-      setGenre('Akcja / Survival');
-      setPerspective('TPP');
-      setEngine('Dowolny');
-      setScopeLevel('Mały');
-      setCoreLoopText(
-        'Wejdź do lokacji\nWykonaj krótkie wyzwanie\nWróć i odblokuj ulepszenie'
-      );
-      setWhyWeShipIt('');
+      return;
     }
+    try {
+      const raw = sessionStorage.getItem(PITCH_DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw) as Partial<PitchDraft>;
+        setTitle(typeof draft.title === 'string' ? draft.title : '');
+        setTagline(typeof draft.tagline === 'string' ? draft.tagline : '');
+        setGenre(typeof draft.genre === 'string' ? draft.genre : 'Akcja / Survival');
+        setPerspective(typeof draft.perspective === 'string' ? draft.perspective : 'TPP');
+        setEngine(typeof draft.engine === 'string' ? draft.engine : 'Dowolny');
+        setScopeLevel(
+          draft.scopeLevel === 'Kompaktowy' || draft.scopeLevel === 'Mały' || draft.scopeLevel === 'Średni'
+            ? draft.scopeLevel
+            : 'Mały'
+        );
+        setCoreLoopText(
+          typeof draft.coreLoopText === 'string'
+            ? draft.coreLoopText
+            : 'Wejdź do lokacji\nWykonaj krótkie wyzwanie\nWróć i odblokuj ulepszenie'
+        );
+        setWhyWeShipIt(typeof draft.whyWeShipIt === 'string' ? draft.whyWeShipIt : '');
+        if (Array.isArray(draft.neededRoles) && draft.neededRoles.length > 0) {
+          setNeededRoles(draft.neededRoles);
+        }
+        return;
+      }
+    } catch {
+      // ignore corrupted draft
+    }
+    setTitle('');
+    setTagline('');
+    setGenre('Akcja / Survival');
+    setPerspective('TPP');
+    setEngine('Dowolny');
+    setScopeLevel('Mały');
+    setCoreLoopText(
+      'Wejdź do lokacji\nWykonaj krótkie wyzwanie\nWróć i odblokuj ulepszenie'
+    );
+    setWhyWeShipIt('');
   }, [open, initialPitch]);
+
+  useEffect(() => {
+    if (!open || initialPitch) return;
+    const hasContent = Boolean(title.trim() || tagline.trim() || whyWeShipIt.trim());
+    if (!hasContent) return;
+    try {
+      const draft: PitchDraft = {
+        title,
+        tagline,
+        genre,
+        perspective,
+        engine,
+        scopeLevel,
+        coreLoopText,
+        whyWeShipIt,
+        neededRoles,
+      };
+      sessionStorage.setItem(PITCH_DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      // ignore storage errors
+    }
+  }, [open, initialPitch, title, tagline, genre, perspective, engine, scopeLevel, coreLoopText, whyWeShipIt, neededRoles]);
 
   const toggleRole = (role: GameRole) => {
     setNeededRoles((prev) =>
@@ -133,15 +204,25 @@ export function CreatePitchModal({
       updatedAt: nowIso,
     });
     setSubmitting(false);
-    if (ok) onClose();
+    if (ok) {
+      if (!initialPitch) clearPitchDraft();
+      onClose();
+    }
+  };
+
+  const handleCancel = () => {
+    if (!initialPitch) clearPitchDraft();
+    onClose();
   };
 
   return (
     <Modal
       open={open}
       onClose={onClose}
+      closeOnBackdrop={false}
+      closeOnEscape={false}
       title={initialPitch ? 'Edytuj swój pomysł' : 'Zgłoś pomysł na projekt'}
-      subtitle="Każdy twórca może mieć 1 aktywny pomysł w głosowaniu — dopracuj go tak, żeby ekipa chciała zagłosować!"
+      subtitle="Każdy twórca może mieć 1 aktywny pomysł w głosowaniu — szkic zapisuje się automatycznie podczas pisania."
       maxWidth="xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -167,7 +248,7 @@ export function CreatePitchModal({
             </label>
             <input
               type="text"
-              maxLength={50}
+              maxLength={60}
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
               placeholder="np. Arcade / Co-op"
@@ -242,6 +323,7 @@ export function CreatePitchModal({
           <textarea
             rows={3}
             required
+            maxLength={600}
             value={coreLoopText}
             onChange={(e) => setCoreLoopText(e.target.value)}
             className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 font-mono text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
@@ -296,7 +378,7 @@ export function CreatePitchModal({
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={handleCancel}>
             Anuluj
           </Button>
           <Button type="submit" variant="primary" disabled={submitting}>

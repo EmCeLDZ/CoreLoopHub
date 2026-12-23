@@ -269,6 +269,7 @@ export function PollsTab() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
+        closeOnBackdrop={false}
         title="Nowa ankieta zespołu"
         subtitle="Dodaj pytanie i od 2 do 10 opcji wyboru."
       >
@@ -278,6 +279,7 @@ export function PollsTab() {
             <input
               type="text"
               required
+              maxLength={300}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="np. Kiedy robimy playtest grayboxa?"

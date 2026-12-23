@@ -8,7 +8,9 @@ import {
   query,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
+  type DocumentReference,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
@@ -19,21 +21,23 @@ import {
   SEED_RETROSPECTIVES,
   SEED_TASKS,
 } from '@/lib/seedData';
-import type {
-  Announcement,
-  AppRole,
-  AssetItem,
-  GameRole,
-  HubEvent,
-  MentorshipPair,
-  Poll,
-  Project,
-  ProjectPitch,
-  Retrospective,
-  RsvpStatus,
-  TaskComment,
-  TaskItem,
-  UserProfile,
+import {
+  GLOBAL_BANK_PROJECT_ID,
+  type Announcement,
+  type AppRole,
+  type AssetItem,
+  type GameRole,
+  type HubEvent,
+  type MentorshipPair,
+  type Poll,
+  type Project,
+  type ProjectPitch,
+  type Retrospective,
+  type RsvpStatus,
+  type TaskComment,
+  type TaskItem,
+  type Team,
+  type UserProfile,
 } from '@/types';
 
 function requireDb() {
@@ -77,9 +81,106 @@ export async function updateProject(
   await updateDoc(doc(firestore, 'projects', projectId), patch);
 }
 
+async function commitInChunks(
+  ops: Array<{ type: 'delete'; ref: DocumentReference } | { type: 'update'; ref: DocumentReference; data: Record<string, unknown> }>
+): Promise<void> {
+  if (ops.length === 0) return;
+  const firestore = requireDb();
+  const CHUNK = 400;
+  for (let i = 0; i < ops.length; i += CHUNK) {
+    const batch = writeBatch(firestore);
+    for (const op of ops.slice(i, i + CHUNK)) {
+      if (op.type === 'delete') {
+        batch.delete(op.ref);
+      } else {
+        batch.update(op.ref, op.data);
+      }
+    }
+    await batch.commit();
+  }
+}
+
 export async function deleteProject(projectId: string): Promise<void> {
   const firestore = requireDb();
-  await deleteDoc(doc(firestore, 'projects', projectId));
+  const [tasksSnap, membersSnap, assetsSnap] = await Promise.all([
+    getDocs(query(collection(firestore, 'tasks'), where('projectId', '==', projectId))),
+    getDocs(query(collection(firestore, 'projectMembers'), where('projectId', '==', projectId))),
+    getDocs(query(collection(firestore, 'assets'), where('projectId', '==', projectId))),
+  ]);
+
+  const nowIso = new Date().toISOString();
+  const ops: Array<
+    | { type: 'delete'; ref: DocumentReference }
+    | { type: 'update'; ref: DocumentReference; data: Record<string, unknown> }
+  > = [];
+
+  for (const d of tasksSnap.docs) {
+    ops.push({ type: 'delete', ref: d.ref });
+  }
+  for (const d of membersSnap.docs) {
+    ops.push({ type: 'delete', ref: d.ref });
+  }
+  for (const d of assetsSnap.docs) {
+    ops.push({
+      type: 'update',
+      ref: d.ref,
+      data: { projectId: GLOBAL_BANK_PROJECT_ID, taskId: '', updatedAt: nowIso },
+    });
+  }
+  ops.push({ type: 'delete', ref: doc(firestore, 'projects', projectId) });
+
+  await commitInChunks(ops);
+}
+
+export async function cleanupOrphanedProjectData(
+  validProjectIds: string[]
+): Promise<{ deletedTasks: number; deletedMembers: number; reassignedAssets: number }> {
+  const firestore = requireDb();
+  const validSet = new Set(validProjectIds);
+  const [tasksSnap, membersSnap, assetsSnap] = await Promise.all([
+    getDocs(collection(firestore, 'tasks')),
+    getDocs(collection(firestore, 'projectMembers')),
+    getDocs(collection(firestore, 'assets')),
+  ]);
+
+  const nowIso = new Date().toISOString();
+  const ops: Array<
+    | { type: 'delete'; ref: DocumentReference }
+    | { type: 'update'; ref: DocumentReference; data: Record<string, unknown> }
+  > = [];
+
+  let deletedTasks = 0;
+  let deletedMembers = 0;
+  let reassignedAssets = 0;
+
+  for (const d of tasksSnap.docs) {
+    const projectId = String(d.data().projectId ?? '');
+    if (!validSet.has(projectId)) {
+      ops.push({ type: 'delete', ref: d.ref });
+      deletedTasks += 1;
+    }
+  }
+  for (const d of membersSnap.docs) {
+    const projectId = String(d.data().projectId ?? '');
+    if (!validSet.has(projectId)) {
+      ops.push({ type: 'delete', ref: d.ref });
+      deletedMembers += 1;
+    }
+  }
+  for (const d of assetsSnap.docs) {
+    const projectId = String(d.data().projectId ?? '');
+    if (projectId && projectId !== GLOBAL_BANK_PROJECT_ID && !validSet.has(projectId)) {
+      ops.push({
+        type: 'update',
+        ref: d.ref,
+        data: { projectId: GLOBAL_BANK_PROJECT_ID, taskId: '', updatedAt: nowIso },
+      });
+      reassignedAssets += 1;
+    }
+  }
+
+  await commitInChunks(ops);
+  return { deletedTasks, deletedMembers, reassignedAssets };
 }
 
 export async function joinProject(
@@ -236,6 +337,14 @@ export async function createEvent(event: HubEvent): Promise<void> {
   await setDoc(doc(firestore, 'events', event.id), event);
 }
 
+export async function updateEvent(
+  eventId: string,
+  patch: Partial<HubEvent>
+): Promise<void> {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, 'events', eventId), patch);
+}
+
 export async function deleteEvent(eventId: string): Promise<void> {
   const firestore = requireDb();
   await deleteDoc(doc(firestore, 'events', eventId));
@@ -334,6 +443,48 @@ export async function updateAsset(
 export async function deleteAsset(id: string): Promise<void> {
   const firestore = requireDb();
   await deleteDoc(doc(firestore, 'assets', id));
+}
+
+export async function setAssetFavorite(assetId: string, userId: string): Promise<void> {
+  const firestore = requireDb();
+  const id = `${assetId}_${userId}`;
+  await setDoc(doc(firestore, 'assetFavorites', id), {
+    id,
+    assetId,
+    userId,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export async function removeAssetFavorite(assetId: string, userId: string): Promise<void> {
+  const firestore = requireDb();
+  const id = `${assetId}_${userId}`;
+  await deleteDoc(doc(firestore, 'assetFavorites', id));
+}
+
+export async function upsertTeam(team: Team): Promise<void> {
+  const firestore = requireDb();
+  await setDoc(
+    doc(firestore, 'teams', team.id),
+    {
+      ...team,
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
+export async function updateTeam(teamId: string, patch: Partial<Team>): Promise<void> {
+  const firestore = requireDb();
+  await updateDoc(doc(firestore, 'teams', teamId), {
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function deleteTeam(teamId: string): Promise<void> {
+  const firestore = requireDb();
+  await deleteDoc(doc(firestore, 'teams', teamId));
 }
 
 export async function upsertProjectPitch(pitch: ProjectPitch): Promise<void> {

@@ -16,8 +16,10 @@ import {
   ShieldCheck,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import {
+  GAME_ROLES,
   ROLE_SHORT_LABELS,
   type GameRole,
   type UserProfile,
@@ -38,7 +40,7 @@ import { CharacterModal } from '@/components/character/CharacterModal';
 export default function ProjectDetailsPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
-  const { user, profile, signInWithGoogle } = useAuth();
+  const { user, profile, isPmOrAdmin, signInWithGoogle } = useAuth();
   const {
     projects,
     projectMembers,
@@ -52,6 +54,9 @@ export default function ProjectDetailsPage() {
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinMode, setJoinMode] = useState<'join' | 'leave'>('join');
   const [inspectedUser, setInspectedUser] = useState<UserProfile | null>(null);
+  const [assignUserId, setAssignUserId] = useState('');
+  const [assignRole, setAssignRole] = useState<GameRole>(GAME_ROLES[0]);
+  const [assignNote, setAssignNote] = useState('');
 
   const project = projects.find((p) => p.slug === params?.slug);
 
@@ -251,12 +256,74 @@ export default function ProjectDetailsPage() {
 
       {/* Skład Projektu (Team Slots) */}
       <section className="space-y-4">
-        <div>
-          <h2 className="text-xl font-bold text-white">Skład Projektu (Team Slots)</h2>
-          <p className="text-sm text-slate-400">
-            Kliknij wybraną osobę, aby podejrzeć jej pełną Kartę Postaci. Czerwone sloty czekają
-            na chętnych!
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-white">Skład Projektu (Team Slots)</h2>
+            <p className="text-sm text-slate-400">
+              Kliknij wybraną osobę, aby podejrzeć jej pełną Kartę Postaci. Czerwone sloty czekają
+              na chętnych!
+            </p>
+          </div>
+          {isPmOrAdmin && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-[#0b0e14] p-2.5">
+              <select
+                value={assignUserId}
+                onChange={(e) => {
+                  const uid = e.target.value;
+                  setAssignUserId(uid);
+                  const target = userMap.get(uid);
+                  if (target) setAssignRole(target.primaryRole);
+                }}
+                className="rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              >
+                <option value="">Dopisz osobę do projektu...</option>
+                {users.map((u) => (
+                  <option key={u.uid} value={u.uid}>
+                    {u.displayName} ({ROLE_SHORT_LABELS[u.primaryRole] ?? u.primaryRole})
+                  </option>
+                ))}
+              </select>
+              <select
+                value={assignRole}
+                onChange={(e) => setAssignRole(e.target.value as GameRole)}
+                className="rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              >
+                {GAME_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_SHORT_LABELS[r] ?? r}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                maxLength={140}
+                value={assignNote}
+                onChange={(e) => setAssignNote(e.target.value)}
+                placeholder="Notatka (opcj.)"
+                className="w-36 rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              />
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!assignUserId}
+                onClick={async () => {
+                  const ok = await joinProjectTeam(
+                    project.id,
+                    assignUserId,
+                    assignRole,
+                    assignNote.trim()
+                  );
+                  if (ok) {
+                    setAssignUserId('');
+                    setAssignNote('');
+                  }
+                }}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Dopisz
+              </Button>
+            </div>
+          )}
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -291,12 +358,12 @@ export default function ProjectDetailsPage() {
                       const person = userMap.get(m.userId);
                       if (!person) return null;
                       return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setInspectedUser(person)}
-                          className="w-full rounded-xl border border-slate-800 bg-[#0b0e14] p-2.5 text-left transition-colors hover:border-sky-500/40"
-                        >
+                        <div key={m.id} className="flex items-start gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setInspectedUser(person)}
+                            className="min-w-0 flex-1 rounded-xl border border-slate-800 bg-[#0b0e14] p-2.5 text-left transition-colors hover:border-sky-500/40"
+                          >
                           <div className="flex items-center gap-2.5">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -330,6 +397,17 @@ export default function ProjectDetailsPage() {
                             </div>
                           </div>
                         </button>
+                        {isPmOrAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => void leaveProjectTeam(project.id, m.userId)}
+                            className="mt-2 shrink-0 rounded-lg border border-slate-800 p-1.5 text-slate-500 transition-colors hover:border-red-500/40 hover:text-red-400"
+                            title="Usuń z projektu"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                       );
                     })}
                   </div>

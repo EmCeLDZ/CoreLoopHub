@@ -809,6 +809,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
       <Modal
         open={newTaskOpen}
         onClose={() => setNewTaskOpen(false)}
+        closeOnBackdrop={false}
         title="Nowe zadanie"
         subtitle="Dodaj zadanie z rolą, priorytetem i opcjonalnym terminem."
         maxWidth="xl"

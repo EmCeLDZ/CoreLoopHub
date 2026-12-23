@@ -29,6 +29,7 @@ import {
   normalizeGameRole,
   type Announcement,
   type AppRole,
+  type AssetFavorite,
   AssetItem,
   EventRsvp,
   GameRole,
@@ -44,6 +45,7 @@ import {
   RsvpStatus,
   TaskComment,
   TaskItem,
+  type Team,
   UserProfile,
 } from '@/types';
 
@@ -60,6 +62,8 @@ interface DataContextValue {
   retrospectives: Retrospective[];
   mentorships: MentorshipPair[];
   assets: AssetItem[];
+  assetFavorites: AssetFavorite[];
+  teams: Team[];
   projectPitches: ProjectPitch[];
   pitchVotes: PitchVote[];
   loading: boolean;
@@ -100,6 +104,7 @@ interface DataContextValue {
   toggleClosePoll: (pollId: string, isClosed: boolean) => Promise<boolean>;
   removePoll: (pollId: string) => Promise<boolean>;
   addEvent: (event: HubEvent) => Promise<boolean>;
+  editEvent: (eventId: string, patch: Partial<HubEvent>) => Promise<boolean>;
   removeEvent: (eventId: string) => Promise<boolean>;
   setEventRsvp: (eventId: string, userId: string, status: RsvpStatus) => Promise<boolean>;
   addAnnouncement: (ann: Announcement) => Promise<boolean>;
@@ -112,6 +117,11 @@ interface DataContextValue {
   addAsset: (asset: AssetItem) => Promise<boolean>;
   editAsset: (id: string, patch: Partial<AssetItem>) => Promise<boolean>;
   removeAsset: (id: string) => Promise<boolean>;
+  toggleAssetFavorite: (assetId: string, userId: string, currentlyFav: boolean) => Promise<boolean>;
+  saveTeam: (team: Team) => Promise<boolean>;
+  editTeam: (teamId: string, patch: Partial<Team>) => Promise<boolean>;
+  removeTeam: (teamId: string) => Promise<boolean>;
+  purgeOrphanedData: () => Promise<void>;
   savePitch: (pitch: ProjectPitch) => Promise<boolean>;
   editPitch: (id: string, patch: Partial<ProjectPitch>) => Promise<boolean>;
   removePitch: (id: string) => Promise<boolean>;
@@ -132,6 +142,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, loading: authLoading } = useAuth();
   const { showToast } = useToast();
   const autoSeedAttempted = useRef(false);
+  const writeTimestampsRef = useRef<number[]>([]);
   const [users, setUsers] = useState<UserProfile[]>(isFirebaseConfigured ? [] : SEED_USERS);
   const [projects, setProjects] = useState<Project[]>(isFirebaseConfigured ? [] : SEED_PROJECTS);
   const [projectMembers, setProjectMembers] = useState<ProjectMember[]>(
@@ -158,6 +169,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [assets, setAssets] = useState<AssetItem[]>(
     isFirebaseConfigured ? [] : SEED_ASSETS
   );
+  const [assetFavorites, setAssetFavorites] = useState<AssetFavorite[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [projectPitches, setProjectPitches] = useState<ProjectPitch[]>(
     isFirebaseConfigured ? [] : SEED_PITCHES
   );
@@ -330,6 +343,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             setAssets(snap.docs.map((d) => d.data() as AssetItem));
           },
           handleSnapError('assets')
+        ),
+        onSnapshot(
+          fs.getCollectionRef('assetFavorites'),
+          (snap) => {
+            setAssetFavorites(snap.docs.map((d) => d.data() as AssetFavorite));
+          },
+          handleSnapError('assetFavorites')
+        ),
+        onSnapshot(
+          fs.getCollectionRef('teams'),
+          (snap) => {
+            setTeams(
+              snap.docs.map((d) => {
+                const t = d.data() as Team;
+                return {
+                  ...t,
+                  neededRoles: (t.neededRoles ?? []).map(normalizeGameRole),
+                  members: (t.members ?? []).map((m) => ({
+                    ...m,
+                    role: normalizeGameRole(m.role),
+                  })),
+                };
+              })
+            );
+          },
+          handleSnapError('teams')
         )
       );
     } else {
@@ -338,6 +377,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setEventRsvps([]);
       setMentorships([]);
       setAssets([]);
+      setAssetFavorites([]);
+      setTeams([]);
     }
 
     return () => {
@@ -364,6 +405,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       errorTitle = 'Operacja nie powiodła się'
     ): Promise<boolean> => {
       if (guardDemoWrite()) return false;
+      const now = Date.now();
+      const recent = writeTimestampsRef.current.filter((ts) => now - ts < 10_000);
+      if (recent.length >= 15) {
+        showToast(
+          'Zbyt wiele akcji w krótkim czasie — odczekaj chwilę',
+          'warning',
+          'Ochrona przed przypadkowym spamem zapisów.'
+        );
+        return false;
+      }
+      recent.push(now);
+      writeTimestampsRef.current = recent;
       try {
         await fn();
         showToast(successTitle, 'success');
@@ -593,6 +646,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [wrapWrite, emitDiscord]
   );
 
+  const editEvent = useCallback(
+    (eventId: string, patch: Partial<HubEvent>) =>
+      wrapWrite(() => fs.updateEvent(eventId, patch), 'Zaktualizowano wydarzenie'),
+    [wrapWrite]
+  );
+
   const removeEvent = useCallback(
     (eventId: string) => wrapWrite(() => fs.deleteEvent(eventId), 'Usunięto wydarzenie'),
     [wrapWrite]
@@ -628,7 +687,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const saveRetrospective = useCallback(
     (retro: Retrospective) =>
-      wrapWrite(() => fs.upsertRetrospective(retro), 'Zapisano wpis retrospektywy'),
+      wrapWrite(() => fs.upsertRetrospective(retro), 'Zapisano podsumowanie cyklu'),
     [wrapWrite]
   );
 
@@ -689,6 +748,66 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       wrapWrite(() => fs.deleteAsset(id), 'Usunięto wpis assetu z rejestru'),
     [wrapWrite]
   );
+
+  const toggleAssetFavorite = useCallback(
+    async (assetId: string, userId: string, currentlyFav: boolean) => {
+      if (guardDemoWrite()) return false;
+      try {
+        if (currentlyFav) {
+          await fs.removeAssetFavorite(assetId, userId);
+          showToast('Usunięto z ulubionych', 'info');
+        } else {
+          await fs.setAssetFavorite(assetId, userId);
+          showToast('Dodano do ulubionych', 'success');
+        }
+        return true;
+      } catch (err) {
+        console.error(err);
+        showToast(
+          'Nie udało się zaktualizować ulubionych',
+          'error',
+          err instanceof Error ? err.message : 'Sprawdź uprawnienia Firestore.'
+        );
+        return false;
+      }
+    },
+    [guardDemoWrite, showToast]
+  );
+
+  const saveTeam = useCallback(
+    (team: Team) => wrapWrite(() => fs.upsertTeam(team), `Zapisano zespół „${team.name}”`),
+    [wrapWrite]
+  );
+
+  const editTeam = useCallback(
+    (teamId: string, patch: Partial<Team>) =>
+      wrapWrite(() => fs.updateTeam(teamId, patch), 'Zaktualizowano zespół'),
+    [wrapWrite]
+  );
+
+  const removeTeam = useCallback(
+    (teamId: string) => wrapWrite(() => fs.deleteTeam(teamId), 'Usunięto zespół'),
+    [wrapWrite]
+  );
+
+  const purgeOrphanedData = useCallback(async () => {
+    if (guardDemoWrite()) return;
+    try {
+      const res = await fs.cleanupOrphanedProjectData(projects.map((p) => p.id));
+      showToast(
+        'Wyczyszczono osierocone dane',
+        'success',
+        `Usunięto zadań: ${res.deletedTasks}, przypisań: ${res.deletedMembers}, przeniesiono assetów do Banku: ${res.reassignedAssets}.`
+      );
+    } catch (err) {
+      console.error(err);
+      showToast(
+        'Nie udało się wyczyścić osieroconych danych',
+        'error',
+        err instanceof Error ? err.message : 'Sprawdź uprawnienia administratora.'
+      );
+    }
+  }, [guardDemoWrite, projects, showToast]);
 
   const savePitch = useCallback(
     async (pitch: ProjectPitch) => {
@@ -896,10 +1015,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return { doneColumnIds: done, todoColumnIds: todo };
   }, [projects]);
 
+  const validProjectIds = useMemo(
+    () => new Set(projects.map((p) => p.id)),
+    [projects]
+  );
+
   const getUserXp = useCallback(
     (targetProfile: UserProfile | undefined) =>
       calculateUserXp(targetProfile, {
-        tasks,
+        tasks: tasks.filter((t) => validProjectIds.has(t.projectId)),
         assets,
         mentorships,
         pollVotes,
@@ -911,6 +1035,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }),
     [
       tasks,
+      validProjectIds,
       assets,
       mentorships,
       pollVotes,
@@ -937,6 +1062,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         retrospectives,
         mentorships,
         assets,
+        assetFavorites,
+        teams,
         projectPitches,
         pitchVotes,
         loading,
@@ -962,6 +1089,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         toggleClosePoll,
         removePoll,
         addEvent,
+        editEvent,
         removeEvent,
         setEventRsvp,
         addAnnouncement,
@@ -974,6 +1102,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         addAsset,
         editAsset,
         removeAsset,
+        toggleAssetFavorite,
+        saveTeam,
+        editTeam,
+        removeTeam,
+        purgeOrphanedData,
         savePitch,
         editPitch,
         removePitch,

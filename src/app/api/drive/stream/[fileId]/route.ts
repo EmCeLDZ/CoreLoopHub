@@ -1,8 +1,48 @@
 import { NextResponse } from 'next/server';
 import { getDriveAccessToken, isDriveServerConfigured } from '@/lib/googleDriveServer';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const MAX_STREAM_PREVIEW_BYTES = 60 * 1024 * 1024; // 60 MB limit podglądu przez proxy
+
+function isPreviewableMetadata(mimeType: string, name: string): boolean {
+  const mt = mimeType.toLowerCase();
+  const lowerName = name.toLowerCase();
+  if (
+    mt.startsWith('image/') ||
+    mt.startsWith('audio/') ||
+    mt.startsWith('video/') ||
+    mt.startsWith('model/') ||
+    mt.startsWith('text/') ||
+    mt === 'application/pdf'
+  ) {
+    return true;
+  }
+  if (
+    (mt === 'application/octet-stream' || mt === 'application/binary' || !mt) &&
+    /\.(glb|gltf)$/.test(lowerName)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isAllowedReferer(request: Request): boolean {
+  const referer = request.headers.get('referer');
+  if (!referer) return true;
+  try {
+    const refHost = new URL(referer).host.toLowerCase();
+    const reqHost = (request.headers.get('host') ?? '').toLowerCase();
+    if (!reqHost) return true;
+    if (refHost === reqHost) return true;
+    if (refHost.startsWith('localhost:') || refHost.startsWith('127.0.0.1:')) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 export async function GET(
   request: Request,
@@ -12,6 +52,18 @@ export async function GET(
     return NextResponse.json({ error: 'Drive not configured' }, { status: 503 });
   }
 
+  if (!isAllowedReferer(request)) {
+    return NextResponse.json({ error: 'Forbidden referer' }, { status: 403 });
+  }
+
+  const rl = checkRateLimit('drive-stream', getClientIp(request), 90, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Zbyt wiele żądań podglądu. Odczekaj chwilę.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   const fileId = String(context.params?.fileId ?? '').trim();
   if (!fileId || !/^[a-zA-Z0-9_-]{10,120}$/.test(fileId)) {
     return NextResponse.json({ error: 'Invalid file ID' }, { status: 400 });
@@ -19,6 +71,37 @@ export async function GET(
 
   try {
     const accessToken = await getDriveAccessToken();
+
+    // Najpierw sprawdzamy metadane pliku, aby nie drenować transferu na ogromnych plikach
+    const metaRes = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=size,mimeType,name`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, cache: 'no-store' }
+    );
+    if (!metaRes.ok) {
+      return NextResponse.json(
+        { error: 'Nie udało się odczytać metadanych pliku.' },
+        { status: metaRes.status }
+      );
+    }
+    const meta = (await metaRes.json()) as {
+      size?: string;
+      mimeType?: string;
+      name?: string;
+    };
+    const fileSize = Number(meta.size ?? 0);
+    if (fileSize > MAX_STREAM_PREVIEW_BYTES) {
+      return NextResponse.json(
+        { error: 'Plik jest zbyt duży na podgląd w przeglądarce (limit 60 MB). Otwórz na Dysku Google.' },
+        { status: 413 }
+      );
+    }
+    if (!isPreviewableMetadata(meta.mimeType ?? '', meta.name ?? '')) {
+      return NextResponse.json(
+        { error: 'Ten typ pliku nie obsługuje podglądu strumieniowego.' },
+        { status: 415 }
+      );
+    }
+
     const range = request.headers.get('range');
     const headers: Record<string, string> = {
       Authorization: `Bearer ${accessToken}`,
@@ -40,7 +123,7 @@ export async function GET(
     }
 
     const respHeaders = new Headers();
-    const contentType = driveRes.headers.get('content-type');
+    const contentType = driveRes.headers.get('content-type') || meta.mimeType;
     const contentLength = driveRes.headers.get('content-length');
     const contentRange = driveRes.headers.get('content-range');
     const acceptRanges = driveRes.headers.get('accept-ranges');
@@ -49,7 +132,7 @@ export async function GET(
     if (contentLength) respHeaders.set('Content-Length', contentLength);
     if (contentRange) respHeaders.set('Content-Range', contentRange);
     if (acceptRanges) respHeaders.set('Accept-Ranges', acceptRanges);
-    respHeaders.set('Cache-Control', 'private, max-age=300');
+    respHeaders.set('Cache-Control', 'public, max-age=3600');
 
     return new NextResponse(driveRes.body, {
       status: driveRes.status,

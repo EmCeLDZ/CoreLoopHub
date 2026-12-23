@@ -14,7 +14,7 @@ export default function HubPage() {
   const tabs: { id: HubTab; label: string; icon: React.ElementType }[] = [
     { id: 'polls', label: 'Ankiety', icon: Vote },
     { id: 'events', label: 'Wydarzenia i Spotkania', icon: Calendar },
-    { id: 'announcements', label: 'Ogłoszenia & Retro', icon: Megaphone },
+    { id: 'announcements', label: 'Ogłoszenia & Podsumowania', icon: Megaphone },
   ];
 
   return (
@@ -27,7 +27,7 @@ export default function HubPage() {
           Ankiety, Spotkania i Ewolucja Cykli
         </h1>
         <p className="text-sm text-slate-400">
-          Wszystkie decyzje zespołu, terminy co-workingów, przypięte ogłoszenia i retrospektywy w
+          Wszystkie decyzje zespołu, terminy co-workingów, przypięte ogłoszenia oraz podsumowania cykli w
           jednym miejscu.
         </p>
       </div>

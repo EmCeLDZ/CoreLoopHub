@@ -11,6 +11,8 @@ interface ModalProps {
   title: string;
   subtitle?: string;
   maxWidth?: 'md' | 'lg' | 'xl' | '2xl';
+  closeOnBackdrop?: boolean;
+  closeOnEscape?: boolean;
   children: React.ReactNode;
 }
 
@@ -27,6 +29,8 @@ export function Modal({
   title,
   subtitle,
   maxWidth = 'lg',
+  closeOnBackdrop = true,
+  closeOnEscape = true,
   children,
 }: ModalProps) {
   const [mounted, setMounted] = useState(false);
@@ -36,20 +40,20 @@ export function Modal({
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !closeOnEscape) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  }, [open, closeOnEscape, onClose]);
 
   if (!open || !mounted) return null;
 
   return createPortal(
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={closeOnBackdrop ? onClose : undefined}
       role="dialog"
       aria-modal="true"
     >

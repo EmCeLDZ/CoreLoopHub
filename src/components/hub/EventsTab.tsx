@@ -2,9 +2,14 @@
 
 import React, { useState } from 'react';
 import {
+  Archive,
+  ArchiveRestore,
   Calendar,
   Clock,
+  Eye,
+  EyeOff,
   Hash,
+  Pencil,
   Plus,
   Trash2,
   Users,
@@ -34,10 +39,20 @@ const EVENT_TYPES: HubEventType[] = [
 
 export function EventsTab() {
   const { user, isAdmin, isPmOrAdmin, signInWithGoogle } = useAuth();
-  const { events, eventRsvps, projects, users, addEvent, removeEvent, setEventRsvp } =
-    useData();
+  const {
+    events,
+    eventRsvps,
+    projects,
+    users,
+    addEvent,
+    editEvent,
+    removeEvent,
+    setEventRsvp,
+  } = useData();
 
+  const [viewFilter, setViewFilter] = useState<'board' | 'archived' | 'hidden'>('board');
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<HubEvent | null>(null);
   const [title, setTitle] = useState('');
   const [type, setType] = useState<HubEventType>('Call organizacyjny');
   const [startsAt, setStartsAt] = useState(() => {
@@ -58,14 +73,75 @@ export function EventsTab() {
   const sorted = [...events].sort(
     (a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
   );
-  const upcoming = sorted.filter((e) => new Date(e.startsAt).getTime() >= nowTs);
-  const past = sorted
+  const boardEvents = sorted.filter((e) => !e.archived && !e.hiddenFromBoard);
+  const archivedEvents = sorted
+    .filter((e) => Boolean(e.archived) && !e.hiddenFromBoard)
+    .reverse();
+  const hiddenEvents = sorted.filter((e) => Boolean(e.hiddenFromBoard)).reverse();
+
+  const upcoming = boardEvents.filter((e) => new Date(e.startsAt).getTime() >= nowTs);
+  const past = boardEvents
     .filter((e) => new Date(e.startsAt).getTime() < nowTs)
     .reverse();
 
-  const handleCreateEvent = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingEvent(null);
+    setTitle('');
+    setType('Call organizacyjny');
+    const d = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    setStartsAt(d.toISOString().slice(0, 16));
+    setDurationMinutes(45);
+    setDiscordChannel('#Spotkania');
+    setAgendaText('Szybki status zadań\nOdblokowanie wiszących tematów\nPlan na kolejne 48h');
+    setProjectId('');
+    setCreateOpen(true);
+  };
+
+  const openEditModal = (ev: HubEvent) => {
+    setEditingEvent(ev);
+    setTitle(ev.title);
+    setType(ev.type);
+    const parsed = new Date(ev.startsAt);
+    const localIso = Number.isNaN(parsed.getTime())
+      ? new Date().toISOString().slice(0, 16)
+      : new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000)
+          .toISOString()
+          .slice(0, 16);
+    setStartsAt(localIso);
+    setDurationMinutes(ev.durationMinutes || 45);
+    setDiscordChannel(ev.discordChannel || '#Spotkania');
+    setAgendaText((ev.agenda ?? []).join('\n'));
+    setProjectId(ev.projectId ?? '');
+    setCreateOpen(true);
+  };
+
+  const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    const agenda = agendaText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+
+    if (editingEvent) {
+      const ok = await editEvent(editingEvent.id, {
+        title: title.trim(),
+        type,
+        startsAt: new Date(startsAt).toISOString(),
+        durationMinutes: Number(durationMinutes) || 45,
+        discordChannel: discordChannel.trim() || '#Spotkania',
+        agenda,
+        projectId: projectId || undefined,
+      });
+      if (ok) {
+        setEditingEvent(null);
+        setTitle('');
+        setCreateOpen(false);
+      }
+      return;
+    }
+
     const newEvent: HubEvent = {
       id: `event-${Date.now().toString(36)}`,
       title: title.trim(),
@@ -73,11 +149,10 @@ export function EventsTab() {
       startsAt: new Date(startsAt).toISOString(),
       durationMinutes: Number(durationMinutes) || 45,
       discordChannel: discordChannel.trim() || '#Spotkania',
-      agenda: agendaText
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean),
+      agenda,
       ...(projectId ? { projectId } : {}),
+      archived: false,
+      hiddenFromBoard: false,
       createdBy: user?.uid || 'anon',
     };
     const ok = await addEvent(newEvent);
@@ -94,7 +169,7 @@ export function EventsTab() {
     const maybeList = rsvps.filter((r) => r.status === 'maybe');
     const notGoingList = rsvps.filter((r) => r.status === 'not_going');
     const linkedProject = event.projectId ? projectMap.get(event.projectId) : undefined;
-    const canDelete = Boolean(user && (isAdmin || isPmOrAdmin || event.createdBy === user.uid));
+    const canManage = Boolean(user && (isAdmin || isPmOrAdmin || event.createdBy === user.uid));
 
     const rsvpButtons: { status: RsvpStatus; label: string }[] = [
       { status: 'going', label: 'Będę' },
@@ -112,17 +187,78 @@ export function EventsTab() {
                 {linkedProject.title}
               </Badge>
             )}
+            {event.archived && (
+              <Badge variant="slate" mono>
+                Zarchiwizowane
+              </Badge>
+            )}
+            {event.hiddenFromBoard && (
+              <Badge variant="red" mono>
+                Zdjęte z tablicy
+              </Badge>
+            )}
           </div>
-          {canDelete && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => removeEvent(event.id)}
-              className="text-slate-500 hover:text-red-400"
-              title="Usuń wydarzenie"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+          {canManage && (
+            <div className="flex flex-wrap items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => openEditModal(event)}
+                title="Edytuj wydarzenie"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  void editEvent(event.id, {
+                    archived: !event.archived,
+                    hiddenFromBoard: false,
+                  })
+                }
+                title={event.archived ? 'Przywróć z archiwum' : 'Archiwizuj wydarzenie'}
+              >
+                {event.archived ? (
+                  <ArchiveRestore className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Archive className="h-3.5 w-3.5 text-amber-400" />
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  void editEvent(event.id, {
+                    hiddenFromBoard: !event.hiddenFromBoard,
+                  })
+                }
+                title={event.hiddenFromBoard ? 'Przywróć na tablicę' : 'Zdejmij z tablicy'}
+              >
+                {event.hiddenFromBoard ? (
+                  <Eye className="h-3.5 w-3.5 text-sky-400" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5 text-slate-400" />
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Usunąć trwale to wydarzenie? Jeśli chcesz zachować historię obecności, użyj Archiwizuj lub Zdejmij z tablicy.'
+                    )
+                  ) {
+                    void removeEvent(event.id);
+                  }
+                }}
+                className="text-slate-500 hover:text-red-400"
+                title="Usuń trwale"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           )}
         </div>
 
@@ -246,7 +382,7 @@ export function EventsTab() {
         </div>
 
         {isPmOrAdmin ? (
-          <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" size="sm" onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             Dodaj wydarzenie
           </Button>
@@ -257,7 +393,69 @@ export function EventsTab() {
         ) : null}
       </div>
 
-      {events.length === 0 ? (
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setViewFilter('board')}
+          className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
+            viewFilter === 'board'
+              ? 'border-[var(--cl-accent)] bg-[rgb(var(--cl-accent-rgb)/0.14)] text-white'
+              : 'border-slate-800 bg-[#0b0e14] text-slate-400 hover:text-white'
+          }`}
+        >
+          Na tablicy ({boardEvents.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewFilter('archived')}
+          className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
+            viewFilter === 'archived'
+              ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+              : 'border-slate-800 bg-[#0b0e14] text-slate-400 hover:text-white'
+          }`}
+        >
+          Zarchiwizowane ({archivedEvents.length})
+        </button>
+        {isPmOrAdmin && (
+          <button
+            type="button"
+            onClick={() => setViewFilter('hidden')}
+            className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
+              viewFilter === 'hidden'
+                ? 'border-red-500/50 bg-red-500/15 text-red-200'
+                : 'border-slate-800 bg-[#0b0e14] text-slate-400 hover:text-white'
+            }`}
+          >
+            Zdjęte z tablicy ({hiddenEvents.length})
+          </button>
+        )}
+      </div>
+
+      {viewFilter === 'archived' ? (
+        archivedEvents.length === 0 ? (
+          <EmptyState
+            icon={Archive}
+            title="Archiwum wydarzeń jest puste"
+            description="Tutaj trafią zarchiwizowane spotkania wraz z historią frekwencji."
+          />
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-2">
+            {archivedEvents.map((ev) => renderEventCard(ev, true))}
+          </div>
+        )
+      ) : viewFilter === 'hidden' ? (
+        hiddenEvents.length === 0 ? (
+          <EmptyState
+            icon={EyeOff}
+            title="Brak wydarzeń zdjętych z tablicy"
+            description="Wydarzenia zdjęte z tablicy są widoczne tylko dla moderatorów i administratorów."
+          />
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-2">
+            {hiddenEvents.map((ev) => renderEventCard(ev, true))}
+          </div>
+        )
+      ) : boardEvents.length === 0 ? (
         <EmptyState
           icon={Calendar}
           title="Brak zaplanowanych wydarzeń"
@@ -294,15 +492,17 @@ export function EventsTab() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Nowe wydarzenie w Hubie"
+        closeOnBackdrop={false}
+        title={editingEvent ? 'Edytuj wydarzenie' : 'Nowe wydarzenie w Hubie'}
         subtitle="Zaproponuj call, co-working lub playtest na Discordzie."
       >
-        <form onSubmit={handleCreateEvent} className="space-y-4">
+        <form onSubmit={handleSaveEvent} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-300">Tytuł *</label>
             <input
               type="text"
               required
+              maxLength={160}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="np. Sobotni Co-working UE5 + Blender"
@@ -331,6 +531,7 @@ export function EventsTab() {
               </label>
               <input
                 type="text"
+                maxLength={60}
                 value={discordChannel}
                 onChange={(e) => setDiscordChannel(e.target.value)}
                 placeholder="#Spotkania / #Co-working"
@@ -386,6 +587,7 @@ export function EventsTab() {
             </label>
             <textarea
               rows={3}
+              maxLength={1500}
               value={agendaText}
               onChange={(e) => setAgendaText(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
@@ -396,7 +598,9 @@ export function EventsTab() {
             <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
               Anuluj
             </Button>
-            <Button type="submit">Utwórz wydarzenie</Button>
+            <Button type="submit">
+              {editingEvent ? 'Zapisz zmiany' : 'Utwórz wydarzenie'}
+            </Button>
           </div>
         </form>
       </Modal>

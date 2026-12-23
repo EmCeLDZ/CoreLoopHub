@@ -104,6 +104,7 @@ export function CreateProjectModal({ open, onClose, onCreate }: CreateProjectMod
     <Modal
       open={open}
       onClose={onClose}
+      closeOnBackdrop={false}
       title="Dodaj nowy projekt / koncepcję"
       subtitle="Zdefiniuj krótki scope i kluczowe role potrzebne w cyklu."
       maxWidth="xl"

@@ -72,7 +72,7 @@ const WORKFLOW_STEPS = [
     step: '03',
     icon: Clock,
     title: 'Anti-Blocker (48–72h) & Ewolucja Cykli',
-    desc: 'Po 2–3 dniach ciszy zadanie wraca bezpiecznie do puli, żeby projekt nie stał. Po każdym cyklu robimy krótkie retro: co zostaje, a co wyrzucamy w kolejnym cyklu.',
+    desc: 'Po 2–3 dniach ciszy zadanie wraca bezpiecznie do puli, żeby projekt nie stał. Po każdym cyklu robimy krótkie podsumowanie: co zostaje, a co wyrzucamy w kolejnym cyklu.',
   },
 ];
 
@@ -334,7 +334,7 @@ export default function HomePage() {
             </div>
             <Link href="/hub">
               <Button variant="outline" size="sm">
-                Zobacz ankiety i retro Cyklu #1
+                Zobacz ankiety i podsumowania Cyklu #1
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>

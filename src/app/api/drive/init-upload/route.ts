@@ -14,6 +14,7 @@ import {
   shareDriveFolderReadOnly,
   verifyFirebaseIdToken,
 } from '@/lib/googleDriveServer';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const rl = checkRateLimit('drive-init', verifiedUser.uid, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Zbyt wiele prób przesyłania. Odczekaj chwilę i spróbuj ponownie.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   try {
     const body = (await request.json()) as {
       fileName?: string;
@@ -52,13 +61,13 @@ export async function POST(request: Request) {
       packName?: string;
     };
 
-    const fileName = String(body.fileName ?? '').trim();
-    const mimeType = String(body.mimeType ?? 'application/octet-stream');
+    const fileName = String(body.fileName ?? '').trim().slice(0, 180);
+    const mimeType = String(body.mimeType ?? 'application/octet-stream').slice(0, 120);
     const fileSize = Number(body.fileSize ?? 0);
-    const projectSlug = String(body.projectSlug ?? 'ogolne');
-    const folderId = String(body.folderId ?? '');
-    const rawPackName = String(body.packName ?? '').trim();
-    const rawUploader = String(body.uploaderName ?? '').trim();
+    const projectSlug = String(body.projectSlug ?? 'ogolne').slice(0, 80);
+    const folderId = String(body.folderId ?? '').slice(0, 60);
+    const rawPackName = String(body.packName ?? '').trim().slice(0, 100);
+    const rawUploader = String(body.uploaderName ?? '').trim().slice(0, 80);
     const emailPrefix = verifiedUser.email.split('@')[0] ?? '';
     const uploaderFolder = sanitizeDriveSegment(
       rawUploader || emailPrefix || `user_${verifiedUser.uid.slice(0, 6)}`

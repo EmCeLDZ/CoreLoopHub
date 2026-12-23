@@ -5,6 +5,7 @@ import {
   isDriveServerConfigured,
   verifyFirebaseIdToken,
 } from '@/lib/googleDriveServer';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,14 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: 'Wymagane zalogowanie kontem Google.' },
       { status: 401 }
+    );
+  }
+
+  const rl = checkRateLimit('drive-finalize', verifiedUser.uid, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Zbyt wiele żądań. Odczekaj chwilę.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
     );
   }
 

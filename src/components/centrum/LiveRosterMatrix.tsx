@@ -35,22 +35,31 @@ export function LiveRosterMatrix({ onInspectUser }: LiveRosterMatrixProps) {
     [mentorships]
   );
 
+  const validProjectIds = useMemo(
+    () => new Set(projects.map((p) => p.id)),
+    [projects]
+  );
+
   const activeTasksByUser = useMemo(() => {
     const map = new Map<string, typeof tasks>();
     for (const t of tasks) {
-      if (t.status === 'in_progress' && t.assigneeId) {
+      if (t.status === 'in_progress' && t.assigneeId && validProjectIds.has(t.projectId)) {
         const list = map.get(t.assigneeId) ?? [];
         list.push(t);
         map.set(t.assigneeId, list);
       }
     }
     return map;
-  }, [tasks]);
+  }, [tasks, validProjectIds]);
 
   const unassignedUsers = useMemo(() => {
-    const assignedSet = new Set(projectMembers.map((m) => m.userId));
+    const assignedSet = new Set(
+      projectMembers
+        .filter((m) => validProjectIds.has(m.projectId))
+        .map((m) => m.userId)
+    );
     return users.filter((u) => !assignedSet.has(u.uid));
-  }, [users, projectMembers]);
+  }, [users, projectMembers, validProjectIds]);
 
   const matchesFilters = (u: UserProfile) => {
     if (search.trim()) {

@@ -18,7 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ROLE_SHORT_LABELS, type UserProfile } from '@/types';
-import { getTaskBlockerState } from '@/lib/utils';
+import { getProjectColumns, getTaskBlockerState } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { Badge } from '@/components/ui/Badge';
@@ -27,22 +27,23 @@ import { Card } from '@/components/ui/Card';
 import { CharacterModal } from '@/components/character/CharacterModal';
 import { MentoringBoard } from '@/components/centrum/MentoringBoard';
 import { LiveRosterMatrix } from '@/components/centrum/LiveRosterMatrix';
+import { TeamsBoard } from '@/components/centrum/TeamsBoard';
 import { OnboardingChecklist } from '@/components/centrum/OnboardingChecklist';
 import { XpProgressPanel } from '@/components/centrum/XpProgressPanel';
 
-type CentrumTab = 'cockpit' | 'mentoring' | 'roster';
+type CentrumTab = 'cockpit' | 'teams' | 'mentoring' | 'roster';
 
 function CentrumContent() {
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get('tab') as CentrumTab) || 'cockpit';
   const [activeTab, setActiveTab] = useState<CentrumTab>(
-    ['cockpit', 'mentoring', 'roster'].includes(initialTab) ? initialTab : 'cockpit'
+    ['cockpit', 'teams', 'mentoring', 'roster'].includes(initialTab) ? initialTab : 'cockpit'
   );
   const [inspectedUser, setInspectedUser] = useState<UserProfile | null>(null);
 
   useEffect(() => {
     const tab = searchParams.get('tab') as CentrumTab | null;
-    if (tab && ['cockpit', 'mentoring', 'roster'].includes(tab)) {
+    if (tab && ['cockpit', 'teams', 'mentoring', 'roster'].includes(tab)) {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -65,12 +66,30 @@ function CentrumContent() {
   const projectMap = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
   const userMap = useMemo(() => new Map(users.map((u) => [u.uid, u])), [users]);
 
+  const { doneColumnIds, todoColumnIds } = useMemo(() => {
+    const done = new Set<string>(['done']);
+    const todo = new Set<string>(['todo']);
+    for (const p of projects) {
+      for (const col of getProjectColumns(p)) {
+        if (col.kind === 'done') done.add(col.id);
+        if (col.kind === 'todo') todo.add(col.id);
+      }
+    }
+    return { doneColumnIds: done, todoColumnIds: todo };
+  }, [projects]);
+
   const myActiveTasks = useMemo(
     () =>
       currentUid
-        ? tasks.filter((t) => t.status === 'in_progress' && t.assigneeId === currentUid)
+        ? tasks.filter(
+            (t) =>
+              projectMap.has(t.projectId) &&
+              t.assigneeId === currentUid &&
+              !todoColumnIds.has(t.status) &&
+              !doneColumnIds.has(t.status)
+          )
         : [],
-    [tasks, currentUid]
+    [tasks, currentUid, projectMap, todoColumnIds, doneColumnIds]
   );
 
   const myProjects = useMemo(
@@ -147,6 +166,7 @@ function CentrumContent() {
 
   const tabs: { id: CentrumTab; label: string; icon: React.ElementType }[] = [
     { id: 'cockpit', label: 'Mój Pulpit Dzienny', icon: LayoutDashboard },
+    { id: 'teams', label: 'Zespoły (Teamy)', icon: Users },
     { id: 'mentoring', label: 'Mapa Mentorstwa', icon: GraduationCap },
     { id: 'roster', label: 'Kto co teraz robi', icon: Users },
   ];
@@ -453,6 +473,7 @@ function CentrumContent() {
         </div>
       )}
 
+      {activeTab === 'teams' && <TeamsBoard onInspectUser={setInspectedUser} />}
       {activeTab === 'mentoring' && <MentoringBoard onInspectUser={setInspectedUser} />}
       {activeTab === 'roster' && <LiveRosterMatrix onInspectUser={setInspectedUser} />}
 

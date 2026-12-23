@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Filter, LogIn, Search, ShieldCheck, Users } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Filter, LogIn, Search, ShieldCheck, Users } from 'lucide-react';
 import {
   AVAILABILITY_STATUSES,
   EXPERIENCE_LEVELS,
@@ -20,7 +21,7 @@ import { CharacterCard } from '@/components/character/CharacterCard';
 import { CharacterModal } from '@/components/character/CharacterModal';
 
 export default function EkipaPage() {
-  const { user, loading: authLoading, isDemoMode, signInWithGoogle } = useAuth();
+  const { user, loading: authLoading, isPmOrAdmin, isDemoMode, signInWithGoogle } = useAuth();
   const {
     users,
     projects,
@@ -31,60 +32,94 @@ export default function EkipaPage() {
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
+  const [roleScope, setRoleScope] = useState<'all' | 'primary'>('all');
   const [expFilter, setExpFilter] = useState('ALL');
   const [mentorFilter, setMentorFilter] = useState<'ALL' | 'mentor' | 'needs_mentor'>('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [projectFilter, setProjectFilter] = useState('ALL');
+  const [minHoursFilter, setMinHoursFilter] = useState<0 | 5 | 10>(0);
+  const [sortBy, setSortBy] = useState<'xp' | 'hours' | 'exp' | 'name'>('xp');
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
 
   const roleBalance = useMemo(() => {
     return GAME_ROLES.map((role) => {
-      const count = users.filter(
-        (u) => u.primaryRole === role || u.secondaryRoles.includes(role)
+      const count = users.filter((u) =>
+        roleScope === 'primary'
+          ? u.primaryRole === role
+          : u.primaryRole === role || u.secondaryRoles.includes(role)
       ).length;
       return { role, short: ROLE_SHORT_LABELS[role], count };
     });
-  }, [users]);
+  }, [users, roleScope]);
 
   const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const match =
-          u.displayName.toLowerCase().includes(q) ||
-          u.discordHandle.toLowerCase().includes(q) ||
-          u.skills.some((s) => s.toLowerCase().includes(q)) ||
-          u.bio.toLowerCase().includes(q);
-        if (!match) return false;
-      }
+    const expRank = new Map<string, number>(EXPERIENCE_LEVELS.map((l, i) => [l, i]));
+    return users
+      .filter((u) => {
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          const match =
+            u.displayName.toLowerCase().includes(q) ||
+            u.discordHandle.toLowerCase().includes(q) ||
+            u.skills.some((s) => s.toLowerCase().includes(q)) ||
+            u.bio.toLowerCase().includes(q);
+          if (!match) return false;
+        }
 
-      if (roleFilter !== 'ALL') {
-        const hasRole =
-          u.primaryRole === roleFilter ||
-          u.secondaryRoles.includes(roleFilter as never) ||
-          (mentorFilter === 'mentor' && u.mentorRoles?.includes(roleFilter as never)) ||
-          (mentorFilter === 'needs_mentor' &&
-            u.wantedMentorRoles?.includes(roleFilter as never));
-        if (!hasRole) return false;
-      }
+        if (roleFilter !== 'ALL') {
+          const hasRole =
+            roleScope === 'primary'
+              ? u.primaryRole === roleFilter
+              : u.primaryRole === roleFilter ||
+                u.secondaryRoles.includes(roleFilter as never) ||
+                (mentorFilter === 'mentor' && u.mentorRoles?.includes(roleFilter as never)) ||
+                (mentorFilter === 'needs_mentor' &&
+                  u.wantedMentorRoles?.includes(roleFilter as never));
+          if (!hasRole) return false;
+        }
 
-      if (expFilter !== 'ALL' && u.experienceLevel !== expFilter) return false;
+        if (expFilter !== 'ALL' && u.experienceLevel !== expFilter) return false;
 
-      if (mentorFilter === 'mentor' && !u.isMentor) return false;
-      if (mentorFilter === 'needs_mentor' && !u.needsMentor) return false;
+        if (mentorFilter === 'mentor' && !u.isMentor) return false;
+        if (mentorFilter === 'needs_mentor' && !u.needsMentor) return false;
 
-      if (statusFilter !== 'ALL' && u.availabilityStatus !== statusFilter) return false;
+        if (statusFilter !== 'ALL' && u.availabilityStatus !== statusFilter) return false;
 
-      if (projectFilter !== 'ALL') {
-        const inProj = projectMembers.some(
-          (m) => m.projectId === projectFilter && m.userId === u.uid
-        );
-        if (!inProj) return false;
-      }
+        if (minHoursFilter > 0 && (u.hoursPerWeek ?? 0) < minHoursFilter) return false;
 
-      return true;
-    });
-  }, [users, search, roleFilter, expFilter, mentorFilter, statusFilter, projectFilter, projectMembers]);
+        if (projectFilter !== 'ALL') {
+          const inProj = projectMembers.some(
+            (m) => m.projectId === projectFilter && m.userId === u.uid
+          );
+          if (!inProj) return false;
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'hours') return (b.hoursPerWeek ?? 0) - (a.hoursPerWeek ?? 0);
+        if (sortBy === 'exp') {
+          return (expRank.get(b.experienceLevel) ?? 0) - (expRank.get(a.experienceLevel) ?? 0);
+        }
+        if (sortBy === 'name') {
+          return a.displayName.localeCompare(b.displayName, 'pl');
+        }
+        return getUserXp(b).totalXp - getUserXp(a).totalXp;
+      });
+  }, [
+    users,
+    search,
+    roleFilter,
+    roleScope,
+    expFilter,
+    mentorFilter,
+    statusFilter,
+    minHoursFilter,
+    projectFilter,
+    projectMembers,
+    sortBy,
+    getUserXp,
+  ]);
 
   const getUserProjects = (uid: string) =>
     projects.filter((p) =>
@@ -94,10 +129,13 @@ export default function EkipaPage() {
   const resetFilters = () => {
     setSearch('');
     setRoleFilter('ALL');
+    setRoleScope('all');
     setExpFilter('ALL');
     setMentorFilter('ALL');
     setStatusFilter('ALL');
+    setMinHoursFilter(0);
     setProjectFilter('ALL');
+    setSortBy('xp');
   };
 
   if (!isDemoMode && !authLoading && !user) {
@@ -132,31 +170,69 @@ export default function EkipaPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="space-y-1">
-        <span className="font-mono text-xs uppercase tracking-widest text-sky-400">
-          Katalog Ekipy
-        </span>
-        <h1 className="text-2xl font-bold text-white sm:text-3xl">
-          Twórcy CoreLoop Project ({users.length})
-        </h1>
-        <p className="text-sm text-slate-400">
-          Przeglądaj karty postaci, szukaj mentorów oraz sprawdzaj, jakich ról brakuje w zespole.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <span className="font-mono text-xs uppercase tracking-widest text-sky-400">
+            Katalog Ekipy
+          </span>
+          <h1 className="text-2xl font-bold text-white sm:text-3xl">
+            Twórcy CoreLoop Project ({users.length})
+          </h1>
+          <p className="text-sm text-slate-400">
+            Przeglądaj karty postaci, szukaj mentorów oraz sprawdzaj, jakich ról brakuje w zespole.
+          </p>
+        </div>
+
+        {isPmOrAdmin && (
+          <Link href="/centrum?tab=teams">
+            <Button variant="primary" size="sm">
+              Zarządzaj Zespołami
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Pasek Balansu Ekipy */}
       <Card className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-white">Pasek Balansu Ekipy</h2>
             <p className="text-xs text-slate-400">
-              Liczba osób deklarujących daną rolę (główną lub poboczną). Czerwone oznaczenie = luka
-              w składzie.
+              {roleScope === 'primary'
+                ? 'Liczba osób, dla których dana rola jest ROLĄ GŁÓWNĄ. Czerwone oznaczenie = luka.'
+                : 'Liczba osób deklarujących daną rolę (główną lub poboczną). Czerwone oznaczenie = luka w składzie.'}
             </p>
           </div>
-          <Badge variant="red" mono>
-            Luki: {roleBalance.filter((r) => r.count === 0).length}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-800 bg-[#0b0e14] p-0.5 font-mono text-[11px]">
+              <button
+                type="button"
+                onClick={() => setRoleScope('all')}
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  roleScope === 'all'
+                    ? 'bg-sky-500/20 text-sky-200'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Wszystkie role
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoleScope('primary')}
+                className={`rounded-md px-2.5 py-1 transition-colors ${
+                  roleScope === 'primary'
+                    ? 'bg-sky-500/20 text-sky-200'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Tylko rola główna
+              </button>
+            </div>
+            <Badge variant="red" mono>
+              Luki: {roleBalance.filter((r) => r.count === 0).length}
+            </Badge>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -260,30 +336,101 @@ export default function EkipaPage() {
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
-            <span className="font-mono text-xs text-slate-500">Dostępność:</span>
-            {['ALL', ...AVAILABILITY_STATUSES].map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                  statusFilter === st
-                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
-                    : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200'
-                }`}
-              >
-                {st === 'ALL' ? 'Wszyscy' : st}
-              </button>
-            ))}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs text-slate-500">Dostępność:</span>
+              {['ALL', ...AVAILABILITY_STATUSES].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                    statusFilter === st
+                      ? 'border border-sky-500/40 bg-sky-500/20 text-sky-300'
+                      : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {st === 'ALL' ? 'Wszyscy' : st}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs text-slate-500">Czas:</span>
+              {([0, 5, 10] as const).map((hrs) => (
+                <button
+                  key={hrs}
+                  type="button"
+                  onClick={() => setMinHoursFilter(hrs)}
+                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                    minHoursFilter === hrs
+                      ? 'border border-sky-500/40 bg-sky-500/20 text-sky-300'
+                      : 'border border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {hrs === 0 ? 'Dowolne godz.' : `${hrs}h+/tydz.`}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs text-slate-500">Zakres roli:</span>
+              <div className="inline-flex rounded-md border border-slate-800 bg-[#0b0e14] p-0.5 font-mono text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setRoleScope('all')}
+                  className={`rounded px-2 py-0.5 transition-colors ${
+                    roleScope === 'all' ? 'bg-sky-500/20 text-sky-200' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Wszystkie
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoleScope('primary')}
+                  className={`rounded px-2 py-0.5 transition-colors ${
+                    roleScope === 'primary'
+                      ? 'bg-sky-500/20 text-sky-200'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Tylko główna
+                </button>
+              </div>
+            </div>
           </div>
 
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            Wyczyść filtry
-          </Button>
+          <div className="flex items-center gap-2">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'xp' | 'hours' | 'exp' | 'name')}
+              className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none"
+            >
+              <option value="xp">Sortuj: Poziom / XP</option>
+              <option value="hours">Sortuj: Najwięcej godzin</option>
+              <option value="exp">Sortuj: Doświadczenie</option>
+              <option value="name">Sortuj: Alfabetycznie A–Z</option>
+            </select>
+            <Button variant="ghost" size="sm" onClick={resetFilters}>
+              Wyczyść filtry
+            </Button>
+          </div>
         </div>
       </Card>
+
+      <div className="flex items-center justify-between font-mono text-xs text-slate-400">
+        <span>
+          Pokazano <strong className="text-white">{filteredUsers.length}</strong> z{' '}
+          <strong className="text-white">{users.length}</strong> twórców
+          {roleFilter !== 'ALL' && (
+            <>
+              {' '}• Rola: <span className="text-sky-300">{ROLE_SHORT_LABELS[roleFilter as keyof typeof ROLE_SHORT_LABELS] ?? roleFilter}</span>{' '}
+              ({roleScope === 'primary' ? 'tylko główna' : 'główna lub poboczna'})
+            </>
+          )}
+        </span>
+      </div>
 
       {/* Grid postaci */}
       {loading ? (
