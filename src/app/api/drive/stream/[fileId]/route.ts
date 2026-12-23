@@ -22,7 +22,7 @@ function isPreviewableMetadata(mimeType: string, name: string): boolean {
   }
   if (
     (mt === 'application/octet-stream' || mt === 'application/binary' || !mt) &&
-    /\.(glb|gltf)$/.test(lowerName)
+    /\.(glb|gltf|fbx|obj)$/.test(lowerName)
   ) {
     return true;
   }

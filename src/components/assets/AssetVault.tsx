@@ -47,6 +47,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
 import { ModelPreview3D } from '@/components/assets/ModelPreview3D';
+import { FbxPreview3D } from '@/components/assets/FbxPreview3D';
 
 interface DriveStatusResponse {
   configured: boolean;
@@ -166,9 +167,10 @@ export function AssetVault() {
 
   const getMediaKindFromName = (
     name: string
-  ): 'model3d' | 'image' | 'audio' | 'video' | 'doc' | null => {
+  ): 'model3d' | 'model3d_fbx' | 'image' | 'audio' | 'video' | 'doc' | null => {
     const clean = name.toLowerCase().split('?')[0].split('#')[0];
     if (/\.(glb|gltf)$/.test(clean)) return 'model3d';
+    if (/\.(fbx|obj)$/.test(clean)) return 'model3d_fbx';
     if (/\.(png|jpe?g|webp|svg|gif)$/.test(clean)) return 'image';
     if (/\.(mp3|wav|ogg|flac)$/.test(clean)) return 'audio';
     if (/\.(mp4|webm)$/.test(clean)) return 'video';
@@ -179,7 +181,7 @@ export function AssetVault() {
   const getAssetPreviewSource = (
     asset: AssetItem
   ): {
-    kind: 'model3d' | 'image' | 'audio' | 'video' | 'doc';
+    kind: 'model3d' | 'model3d_fbx' | 'image' | 'audio' | 'video' | 'doc';
     src: string;
     driveDocId?: string;
     label: string;
@@ -487,10 +489,12 @@ export function AssetVault() {
                 ? 1
                 : kind === 'image'
                 ? 2
-                : kind === 'audio'
+                : kind === 'model3d_fbx'
                 ? 3
-                : kind === 'video'
+                : kind === 'audio'
                 ? 4
+                : kind === 'video'
+                ? 5
                 : 99;
             if (rank < previewRank && data.driveFileId) {
               previewRank = rank;
@@ -873,7 +877,7 @@ export function AssetVault() {
                               className="h-9 w-full"
                             />
                           </div>
-                        ) : previewInfo?.kind === 'model3d' ? (
+                        ) : previewInfo?.kind === 'model3d' || previewInfo?.kind === 'model3d_fbx' ? (
                           <div className="flex h-40 flex-col items-center justify-center gap-3 px-4 text-center">
                             <Box className="h-9 w-9 text-cyan-400" />
                             <Button
@@ -884,6 +888,11 @@ export function AssetVault() {
                               <Eye className="h-3.5 w-3.5" />
                               Otwórz podgląd 3D
                             </Button>
+                            {previewInfo.kind === 'model3d_fbx' && (
+                              <span className="font-mono text-[10px] text-slate-400">
+                                {asset.name.split('.').pop()?.toUpperCase()} (Three.js + siatka)
+                              </span>
+                            )}
                           </div>
                         ) : previewInfo?.kind === 'video' ? (
                           <div className="flex h-40 flex-col items-center justify-center gap-3 px-4 text-center">
@@ -897,14 +906,14 @@ export function AssetVault() {
                               Odtwórz wideo
                             </Button>
                           </div>
-                        ) : /\.(fbx|obj|blend|usdz)$/i.test(asset.name) ? (
+                        ) : /\.(blend|usdz)$/i.test(asset.name) ? (
                           <div className="flex h-32 flex-col items-center justify-center gap-1.5 px-4 text-center">
                             <Box className="h-8 w-8 text-sky-400/80" />
                             <span className="font-mono text-[10px] uppercase tracking-wider text-sky-300">
                               Model 3D ({asset.name.split('.').pop()?.toUpperCase()})
                             </span>
                             <span className="text-[10px] text-slate-500">
-                              Podgląd w przeglądarce wymaga .glb / .gltf
+                              Podgląd w przeglądarce wymaga .glb / .fbx / .obj
                             </span>
                           </div>
                         ) : (
@@ -949,7 +958,7 @@ export function AssetVault() {
                                 Wspólny Bank
                               </Badge>
                             )}
-                            {previewInfo?.kind === 'model3d' && (
+                            {(previewInfo?.kind === 'model3d' || previewInfo?.kind === 'model3d_fbx') && (
                               <Badge variant="emerald" mono>
                                 MODEL 3D
                               </Badge>
@@ -1550,6 +1559,8 @@ export function AssetVault() {
               <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0b0e14]">
                 {previewInfo.kind === 'model3d' ? (
                   <ModelPreview3D src={previewInfo.src} alt={previewInfo.label} />
+                ) : previewInfo.kind === 'model3d_fbx' ? (
+                  <FbxPreview3D src={previewInfo.src} fileName={previewInfo.label} />
                 ) : previewInfo.kind === 'image' ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
