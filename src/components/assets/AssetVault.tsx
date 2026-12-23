@@ -853,6 +853,13 @@ export function AssetVault() {
                               src={previewInfo.src}
                               alt={asset.name}
                               loading="lazy"
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                if (asset.driveFileId && !img.dataset.fallback) {
+                                  img.dataset.fallback = '1';
+                                  img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(asset.driveFileId)}&sz=w800`;
+                                }
+                              }}
                               className="h-40 w-full object-cover transition-transform duration-300 hover:scale-105"
                             />
                           </button>
@@ -889,6 +896,16 @@ export function AssetVault() {
                               <Play className="h-3.5 w-3.5" />
                               Odtwórz wideo
                             </Button>
+                          </div>
+                        ) : /\.(fbx|obj|blend|usdz)$/i.test(asset.name) ? (
+                          <div className="flex h-32 flex-col items-center justify-center gap-1.5 px-4 text-center">
+                            <Box className="h-8 w-8 text-sky-400/80" />
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-sky-300">
+                              Model 3D ({asset.name.split('.').pop()?.toUpperCase()})
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              Podgląd w przeglądarce wymaga .glb / .gltf
+                            </span>
                           </div>
                         ) : (
                           <div className="flex h-28 flex-col items-center justify-center gap-2 px-4 text-center">

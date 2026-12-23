@@ -34,11 +34,29 @@ function isAllowedReferer(request: Request): boolean {
   if (!referer) return true;
   try {
     const refHost = new URL(referer).host.toLowerCase();
-    const reqHost = (request.headers.get('host') ?? '').toLowerCase();
-    if (!reqHost) return true;
-    if (refHost === reqHost) return true;
-    if (refHost.startsWith('localhost:') || refHost.startsWith('127.0.0.1:')) return true;
-    return false;
+    if (refHost.startsWith('localhost:') || refHost.startsWith('127.0.0.1:')) {
+      return true;
+    }
+
+    const allowedHosts = new Set<string>();
+    const hostHeader = request.headers.get('host')?.toLowerCase().trim();
+    if (hostHeader) allowedHosts.add(hostHeader);
+
+    const fwdHost = request.headers.get('x-forwarded-host');
+    if (fwdHost) {
+      const firstFwd = fwdHost.split(',')[0]?.toLowerCase().trim();
+      if (firstFwd) allowedHosts.add(firstFwd);
+    }
+
+    try {
+      const urlHost = new URL(request.url).host.toLowerCase();
+      if (urlHost) allowedHosts.add(urlHost);
+    } catch {
+      // ignore invalid request.url
+    }
+
+    if (allowedHosts.size === 0) return true;
+    return allowedHosts.has(refHost);
   } catch {
     return false;
   }
