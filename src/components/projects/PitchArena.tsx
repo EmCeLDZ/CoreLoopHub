@@ -41,6 +41,7 @@ export function PitchArena() {
   const { user, profile, isAdmin, isDemoMode, signInWithGoogle } = useAuth();
   const {
     users,
+    projects,
     projectPitches,
     pitchVotes,
     savePitch,
@@ -419,14 +420,26 @@ export function PitchArena() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {isPromoted && pitch.promotedProjectSlug && (
-                      <Link href={`/projekty/${pitch.promotedProjectSlug}`}>
-                        <Button variant="emerald" size="sm">
-                          Otwórz projekt
-                          <ArrowRight className="h-3.5 w-3.5" />
+                    {isPromoted &&
+                      (pitch.promotedProjectSlug &&
+                      projects.some((p) => p.slug === pitch.promotedProjectSlug) ? (
+                        <Link href={`/projekty/${pitch.promotedProjectSlug}`}>
+                          <Button variant="emerald" size="sm">
+                            Otwórz projekt
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Button>
+                        </Link>
+                      ) : isAdmin ? (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => promotePitchToProject(pitch)}
+                          title="Projekt nie istnieje w Aktywnych — kliknij, aby odtworzyć go z pełnymi danymi tego pomysłu"
+                        >
+                          <Rocket className="h-3.5 w-3.5" />
+                          Przywróć do Projektów
                         </Button>
-                      </Link>
-                    )}
+                      ) : null)}
 
                     {!isPromoted && isAdmin && (
                       <Button

@@ -315,7 +315,15 @@ export function AdminDashboard() {
                 <Button
                   variant="danger"
                   size="sm"
-                  onClick={() => removeProject(proj.id)}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Czy na pewno trwale usunąć projekt „${proj.title}” wraz z jego zadaniami i przypisaniami?`
+                      )
+                    ) {
+                      void removeProject(proj.id);
+                    }
+                  }}
                   title="Usuń projekt"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
