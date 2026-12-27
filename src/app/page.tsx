@@ -31,7 +31,7 @@ import { useData } from '@/context/DataContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { resolveMediaUrl } from '@/components/projects/MediaGalleryInput';
+import { AutoGalleryCover } from '@/components/projects/AutoGalleryCover';
 
 const RULES = [
   {
@@ -454,13 +454,11 @@ export default function HomePage() {
                 >
                   <div className="space-y-3">
                     {pitch.gallery && pitch.gallery.length > 0 && (
-                      <div className="-mx-5 -mt-5 mb-1 h-32 w-[calc(100%+2.5rem)] overflow-hidden border-b border-slate-800 bg-[#070a10] sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={resolveMediaUrl(pitch.gallery[0])}
+                      <div className="-mx-5 -mt-5 mb-1 overflow-hidden border-b border-slate-800 sm:-mx-6 sm:-mt-6">
+                        <AutoGalleryCover
+                          items={pitch.gallery}
                           alt={pitch.title}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
+                          className="h-32 w-full"
                         />
                       </div>
                     )}

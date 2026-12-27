@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 
 interface TeamsBoardProps {
   onInspectUser: (user: UserProfile) => void;
@@ -35,6 +36,7 @@ export function TeamsBoard({ onInspectUser }: TeamsBoardProps) {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState<Team | null>(null);
+  const [deletingTeam, setDeletingTeam] = useState<Team | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -225,11 +227,7 @@ export function TeamsBoard({ onInspectUser }: TeamsBoardProps) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => {
-                            if (window.confirm(`Usunąć zespół „${team.name}”?`)) {
-                              void removeTeam(team.id);
-                            }
-                          }}
+                          onClick={() => setDeletingTeam(team)}
                           className="text-slate-500 hover:text-red-400"
                           title="Usuń zespół"
                         >
@@ -496,6 +494,18 @@ export function TeamsBoard({ onInspectUser }: TeamsBoardProps) {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(deletingTeam)}
+        title="Usunąć zespół?"
+        description={`Czy na pewno chcesz trwale usunąć zespół „${deletingTeam?.name ?? ''}”?`}
+        confirmLabel="Usuń zespół"
+        variant="danger"
+        onConfirm={async () => {
+          if (deletingTeam) await removeTeam(deletingTeam.id);
+        }}
+        onClose={() => setDeletingTeam(null)}
+      />
     </div>
   );
 }

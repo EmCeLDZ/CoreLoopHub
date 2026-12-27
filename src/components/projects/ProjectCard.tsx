@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   BookOpen,
-  ImageIcon,
   Lightbulb,
   ListChecks,
   LogOut,
@@ -15,7 +14,8 @@ import {
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { resolveMediaUrl } from '@/components/projects/MediaGalleryInput';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { AutoGalleryCover } from '@/components/projects/AutoGalleryCover';
 import { ROLE_SHORT_LABELS, type Project, type ProjectMember, type TaskItem } from '@/types';
 
 interface ProjectCardProps {
@@ -40,6 +40,7 @@ export function ProjectCard({
   onMoveToPitch,
 }: ProjectCardProps) {
   const [leavingConfirm, setLeavingConfirm] = useState(false);
+  const [moveConfirmOpen, setMoveConfirmOpen] = useState(false);
 
   const projMembers = members.filter((m) => m.projectId === project.id);
   const myMembership = currentUserId
@@ -65,19 +66,13 @@ export function ProjectCard({
         {project.gallery && project.gallery.length > 0 && (
           <Link
             href={`/projekty/${project.slug}`}
-            className="group relative -mx-5 -mt-5 mb-1 block h-40 w-[calc(100%+2.5rem)] overflow-hidden border-b border-slate-800 bg-[#070a10] sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]"
+            className="relative -mx-5 -mt-5 mb-1 block overflow-hidden border-b border-slate-800 sm:-mx-6 sm:-mt-6"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={resolveMediaUrl(project.gallery[0])}
+            <AutoGalleryCover
+              items={project.gallery}
               alt={project.title}
-              loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className="h-40 w-full"
             />
-            <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-black/70 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur-sm">
-              <ImageIcon className="h-3 w-3 text-sky-400" />
-              {project.gallery.length}
-            </span>
           </Link>
         )}
 
@@ -90,7 +85,7 @@ export function ProjectCard({
             {isAdmin && onMoveToPitch && (
               <button
                 type="button"
-                onClick={() => onMoveToPitch(project)}
+                onClick={() => setMoveConfirmOpen(true)}
                 title="Przenieś ten projekt do Giełdy Pomysłów (głosowanie)"
                 className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300 transition-colors hover:bg-amber-500/20"
               >
@@ -230,6 +225,18 @@ export function ProjectCard({
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        open={moveConfirmOpen}
+        title="Przenieść projekt na Giełdę Pomysłów?"
+        description={`Czy na pewno chcesz przenieść „${project.title}” z Aktywnych Projektów na Giełdę Pomysłów (głosowanie)? Lore, galeria i plan rozwoju zostaną zachowane, ale zadania i przypisania zostaną wyczyszczone.`}
+        confirmLabel="Przenieś na Giełdę"
+        variant="primary"
+        onConfirm={() => {
+          if (onMoveToPitch) onMoveToPitch(project);
+        }}
+        onClose={() => setMoveConfirmOpen(false)}
+      />
     </Card>
   );
 }

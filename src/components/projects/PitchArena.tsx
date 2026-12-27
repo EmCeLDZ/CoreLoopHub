@@ -28,9 +28,10 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { CreatePitchModal } from '@/components/projects/CreatePitchModal';
 import { MediaGalleryLightbox } from '@/components/projects/MediaGalleryLightbox';
-import { resolveMediaUrl } from '@/components/projects/MediaGalleryInput';
+import { AutoGalleryCover } from '@/components/projects/AutoGalleryCover';
 
 const ENGINE_FILTERS = ['ALL', 'Dowolny', 'Unreal Engine 5', 'Unity', 'Godot'];
 
@@ -58,6 +59,13 @@ export function PitchArena() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPitch, setEditingPitch] = useState<ProjectPitch | null>(null);
   const [inspectedPitch, setInspectedPitch] = useState<ProjectPitch | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant: 'danger' | 'primary';
+    action: () => Promise<unknown> | unknown;
+  } | null>(null);
 
   useEffect(() => {
     if (openNewParam && user && profile?.hasCompletedProfile) {
@@ -270,24 +278,18 @@ export function PitchArena() {
                 }`}
               >
                 <div className="space-y-3">
-                  {/* Okładka z galerii */}
+                  {/* Okładka z galerii (auto-zmiana concept artów) */}
                   {pitch.gallery && pitch.gallery.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setInspectedPitch(pitch)}
-                      className="group relative -mx-5 -mt-5 mb-2 block h-44 w-[calc(100%+2.5rem)] overflow-hidden border-b border-slate-800 bg-[#070a10] sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]"
+                      className="relative -mx-5 -mt-5 mb-2 block w-[calc(100%+2.5rem)] overflow-hidden border-b border-slate-800 sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={resolveMediaUrl(pitch.gallery[0])}
+                      <AutoGalleryCover
+                        items={pitch.gallery}
                         alt={pitch.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="h-44 w-full"
                       />
-                      <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-black/70 px-2 py-0.5 font-mono text-[10px] text-white backdrop-blur-sm">
-                        <ImageIcon className="h-3 w-3 text-sky-400" />
-                        {pitch.gallery.length}
-                      </span>
                     </button>
                   )}
 
@@ -433,7 +435,15 @@ export function PitchArena() {
                         <Button
                           variant="primary"
                           size="sm"
-                          onClick={() => promotePitchToProject(pitch)}
+                          onClick={() =>
+                            setConfirmState({
+                              title: 'Przywrócić projekt z Giełdy?',
+                              description: `Czy na pewno chcesz przywrócić „${pitch.title}” do Aktywnych Projektów wraz z lore, galerią i planem rozwoju?`,
+                              confirmLabel: 'Przywróć do Projektów',
+                              variant: 'primary',
+                              action: () => promotePitchToProject(pitch),
+                            })
+                          }
                           title="Projekt nie istnieje w Aktywnych — kliknij, aby odtworzyć go z pełnymi danymi tego pomysłu"
                         >
                           <Rocket className="h-3.5 w-3.5" />
@@ -445,7 +455,15 @@ export function PitchArena() {
                       <Button
                         variant="emerald"
                         size="sm"
-                        onClick={() => promotePitchToProject(pitch)}
+                        onClick={() =>
+                          setConfirmState({
+                            title: 'Awansować pomysł do Aktywnych Projektów?',
+                            description: `Czy na pewno chcesz awansować „${pitch.title}” do Aktywnych Projektów Cyklu #1?`,
+                            confirmLabel: 'Awansuj do Projektów',
+                            variant: 'primary',
+                            action: () => promotePitchToProject(pitch),
+                          })
+                        }
                       >
                         <Rocket className="h-3.5 w-3.5" />
                         Awansuj do Projektów
@@ -470,7 +488,15 @@ export function PitchArena() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => removePitch(pitch.id)}
+                        onClick={() =>
+                          setConfirmState({
+                            title: 'Usunąć pomysł z Giełdy?',
+                            description: `Czy na pewno chcesz trwale usunąć pomysł „${pitch.title}” z Giełdy Pomysłów? Tej operacji nie można cofnąć.`,
+                            confirmLabel: 'Usuń pomysł',
+                            variant: 'danger',
+                            action: () => removePitch(pitch.id),
+                          })
+                        }
                         className="text-slate-500 hover:text-red-400"
                         title="Usuń pomysł"
                       >
@@ -594,6 +620,18 @@ export function PitchArena() {
           );
         })()}
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        description={confirmState?.description ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        onConfirm={async () => {
+          if (confirmState) await confirmState.action();
+        }}
+        onClose={() => setConfirmState(null)}
+      />
 
       {user && (
         <CreatePitchModal

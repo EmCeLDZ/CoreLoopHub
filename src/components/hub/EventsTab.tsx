@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import {
   DISCORD_URL,
   ROLE_SHORT_LABELS,
@@ -53,6 +54,7 @@ export function EventsTab() {
   const [viewFilter, setViewFilter] = useState<'board' | 'archived' | 'hidden'>('board');
   const [createOpen, setCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<HubEvent | null>(null);
+  const [deletingEvent, setDeletingEvent] = useState<HubEvent | null>(null);
   const [title, setTitle] = useState('');
   const [type, setType] = useState<HubEventType>('Call organizacyjny');
   const [startsAt, setStartsAt] = useState(() => {
@@ -244,15 +246,7 @@ export function EventsTab() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      'Usunąć trwale to wydarzenie? Jeśli chcesz zachować historię obecności, użyj Archiwizuj lub Zdejmij z tablicy.'
-                    )
-                  ) {
-                    void removeEvent(event.id);
-                  }
-                }}
+                onClick={() => setDeletingEvent(event)}
                 className="text-slate-500 hover:text-red-400"
                 title="Usuń trwale"
               >
@@ -604,6 +598,18 @@ export function EventsTab() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(deletingEvent)}
+        title="Usunąć trwale wydarzenie?"
+        description={`Czy na pewno chcesz usunąć „${deletingEvent?.title ?? ''}”? Jeśli chcesz zachować historię obecności, użyj zamiast tego Archiwizuj lub Zdejmij z tablicy.`}
+        confirmLabel="Usuń trwale"
+        variant="danger"
+        onConfirm={async () => {
+          if (deletingEvent) await removeEvent(deletingEvent.id);
+        }}
+        onClose={() => setDeletingEvent(null)}
+      />
     </div>
   );
 }

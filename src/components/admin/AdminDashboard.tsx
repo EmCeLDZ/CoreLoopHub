@@ -18,6 +18,7 @@ import { useData } from '@/context/DataContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { CreateProjectModal } from '@/components/projects/CreateProjectModal';
 import type { AppRole, ProjectStatus } from '@/types';
 
@@ -47,6 +48,13 @@ export function AdminDashboard() {
   } = useData();
 
   const [createProjOpen, setCreateProjOpen] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant: 'danger' | 'primary';
+    action: () => Promise<unknown> | unknown;
+  } | null>(null);
 
   if (!isAdmin && !isDemoMode) {
     return (
@@ -202,10 +210,17 @@ export function AdminDashboard() {
                     variant="danger"
                     size="sm"
                     onClick={() =>
-                      releaseTaskToPool(
-                        task.id,
-                        `Force Unlock wykonany z Panelu Admina po ${blocker.hoursSinceUpdate}h ciszy.`
-                      )
+                      setConfirmState({
+                        title: 'Zwolnić zadanie (Force Unlock)?',
+                        description: `Czy na pewno chcesz cofnąć zadanie „${task.title}” do puli DO WZIĘCIA?`,
+                        confirmLabel: 'Force Unlock',
+                        variant: 'danger',
+                        action: () =>
+                          releaseTaskToPool(
+                            task.id,
+                            `Force Unlock wykonany z Panelu Admina po ${blocker.hoursSinceUpdate}h ciszy.`
+                          ),
+                      })
                     }
                   >
                     <Unlock className="h-4 w-4" />
@@ -305,7 +320,13 @@ export function AdminDashboard() {
                   variant="outline"
                   size="sm"
                   onClick={() =>
-                    moveProjectToPitch(proj, user?.uid || 'admin')
+                    setConfirmState({
+                      title: 'Przenieść projekt na Giełdę Pomysłów?',
+                      description: `Czy na pewno chcesz przenieść „${proj.title}” z Aktywnych Projektów na Giełdę Pomysłów? Zadania i przypisania zostaną wyczyszczone.`,
+                      confirmLabel: 'Przenieś na Giełdę',
+                      variant: 'primary',
+                      action: () => moveProjectToPitch(proj, user?.uid || 'admin'),
+                    })
                   }
                   title="Przenieś projekt na Giełdę Pomysłów do głosowania"
                 >
@@ -315,15 +336,15 @@ export function AdminDashboard() {
                 <Button
                   variant="danger"
                   size="sm"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `Czy na pewno trwale usunąć projekt „${proj.title}” wraz z jego zadaniami i przypisaniami?`
-                      )
-                    ) {
-                      void removeProject(proj.id);
-                    }
-                  }}
+                  onClick={() =>
+                    setConfirmState({
+                      title: 'Trwale usunąć projekt?',
+                      description: `Czy na pewno chcesz trwale usunąć projekt „${proj.title}” wraz z jego zadaniami i przypisaniami? Assety trafią do Wspólnego Banku.`,
+                      confirmLabel: 'Usuń projekt',
+                      variant: 'danger',
+                      action: () => removeProject(proj.id),
+                    })
+                  }
                   title="Usuń projekt"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -354,7 +375,19 @@ export function AdminDashboard() {
                 >
                   {p.isClosed ? 'Otwórz' : 'Zamknij'}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => removePoll(p.id)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    setConfirmState({
+                      title: 'Usunąć ankietę?',
+                      description: `Czy na pewno chcesz trwale usunąć ankietę „${p.question}”?`,
+                      confirmLabel: 'Usuń ankietę',
+                      variant: 'danger',
+                      action: () => removePoll(p.id),
+                    })
+                  }
+                >
                   <Trash2 className="h-3.5 w-3.5 text-red-400" />
                 </Button>
               </div>
@@ -372,7 +405,19 @@ export function AdminDashboard() {
               className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 text-xs"
             >
               <span className="truncate text-slate-200">{ev.title}</span>
-              <Button variant="ghost" size="sm" onClick={() => removeEvent(ev.id)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setConfirmState({
+                    title: 'Usunąć wydarzenie?',
+                    description: `Czy na pewno chcesz trwale usunąć wydarzenie „${ev.title}”?`,
+                    confirmLabel: 'Usuń wydarzenie',
+                    variant: 'danger',
+                    action: () => removeEvent(ev.id),
+                  })
+                }
+              >
                 <Trash2 className="h-3.5 w-3.5 text-red-400" />
               </Button>
             </div>
@@ -389,13 +434,37 @@ export function AdminDashboard() {
               className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 text-xs"
             >
               <span className="truncate text-slate-200">{ann.title}</span>
-              <Button variant="ghost" size="sm" onClick={() => removeAnnouncement(ann.id)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setConfirmState({
+                    title: 'Usunąć ogłoszenie?',
+                    description: `Czy na pewno chcesz trwale usunąć ogłoszenie „${ann.title}”?`,
+                    confirmLabel: 'Usuń ogłoszenie',
+                    variant: 'danger',
+                    action: () => removeAnnouncement(ann.id),
+                  })
+                }
+              >
                 <Trash2 className="h-3.5 w-3.5 text-red-400" />
               </Button>
             </div>
           ))}
         </Card>
       </div>
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        description={confirmState?.description ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        onConfirm={async () => {
+          if (confirmState) await confirmState.action();
+        }}
+        onClose={() => setConfirmState(null)}
+      />
 
       <CreateProjectModal
         open={createProjOpen}

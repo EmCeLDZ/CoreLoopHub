@@ -46,6 +46,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { ModelPreview3D } from '@/components/assets/ModelPreview3D';
 import { FbxPreview3D } from '@/components/assets/FbxPreview3D';
 
@@ -109,6 +110,7 @@ export function AssetVault() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [previewAsset, setPreviewAsset] = useState<AssetItem | null>(null);
+  const [deletingAsset, setDeletingAsset] = useState<AssetItem | null>(null);
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
     initialProjectParam || 'ALL'
@@ -1052,7 +1054,7 @@ export function AssetVault() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => removeAsset(asset.id)}
+                                onClick={() => setDeletingAsset(asset)}
                                 className="text-slate-500 hover:text-red-400"
                                 title="Usuń wpis"
                               >
@@ -1217,7 +1219,7 @@ export function AssetVault() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => removeAsset(asset.id)}
+                          onClick={() => setDeletingAsset(asset)}
                           className="text-slate-500 hover:text-red-400"
                           title="Usuń wpis"
                         >
@@ -1609,6 +1611,18 @@ export function AssetVault() {
           );
         })()}
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(deletingAsset)}
+        title="Usunąć wpis assetu?"
+        description={`Czy na pewno chcesz usunąć „${deletingAsset?.name ?? ''}” z rejestru Magazynu Assetów?`}
+        confirmLabel="Usuń wpis"
+        variant="danger"
+        onConfirm={async () => {
+          if (deletingAsset) await removeAsset(deletingAsset.id);
+        }}
+        onClose={() => setDeletingAsset(null)}
+      />
     </div>
   );
 }
