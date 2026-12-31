@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -8,17 +9,25 @@ import {
   CheckCircle2,
   Clock,
   Columns3,
+  Copy,
+  Download,
+  ExternalLink,
   FolderArchive,
   Hand,
   LayoutGrid,
   List,
+  Maximize2,
   MessageSquare,
+  Minimize2,
+  Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
   Search,
+  Sheet,
   Trash2,
   Unlock,
+  Upload,
 } from 'lucide-react';
 import {
   GAME_ROLES,
@@ -39,9 +48,17 @@ import {
 } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
+import { useToast } from '@/context/ToastContext';
+import {
+  downloadTasksCsv,
+  parseTasksFromSheetText,
+  serializeTasksToDelimited,
+} from '@/lib/taskSheetSync';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { MarkdownEditor } from '@/components/ui/MarkdownEditor';
 import { Modal } from '@/components/ui/Modal';
 import { BoardColumnsModal } from '@/components/projects/BoardColumnsModal';
 import { TaskDetailModal } from '@/components/projects/TaskDetailModal';
@@ -72,11 +89,13 @@ const PRIORITY_BADGE: Record<
 
 export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
   const { user, profile, isAdmin, isPmOrAdmin, signInWithGoogle } = useAuth();
+  const { showToast } = useToast();
   const {
     tasks,
     users,
     assets,
     addTask,
+    editTask,
     removeTask,
     editProject,
     claimTaskItem,
@@ -87,30 +106,47 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
   } = useData();
 
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
+  const [expandedWidth, setExpandedWidth] = useState(false);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | TaskPriority>('ALL');
+  const [cycleFilter, setCycleFilter] = useState('ALL');
+  const [sprintFilter, setSprintFilter] = useState('ALL');
   const [onlyMine, setOnlyMine] = useState(false);
   const [onlyTodo, setOnlyTodo] = useState(false);
   const [onlyRisk, setOnlyRisk] = useState(false);
 
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [sheetModalOpen, setSheetModalOpen] = useState(false);
+  const [sheetImportText, setSheetImportText] = useState('');
+  const [sheetImporting, setSheetImporting] = useState(false);
 
   const [newTaskOpen, setNewTaskOpen] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [roleTag, setRoleTag] = useState<GameRole>(GAME_ROLES[0]);
   const [estimatedHours, setEstimatedHours] = useState('2–3h');
   const [dueDate, setDueDate] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('normal');
+  const [cycle, setCycle] = useState('Cykl #1');
+  const [sprint, setSprint] = useState('');
   const [prUrl, setPrUrl] = useState('');
+  const [assigneeIdForm, setAssigneeIdForm] = useState('');
   const [initialColId, setInitialColId] = useState('todo');
 
   const [progressTask, setProgressTask] = useState<TaskItem | null>(null);
   const [progressNote, setProgressNote] = useState('');
   const [releaseTask, setReleaseTask] = useState<TaskItem | null>(null);
   const [releaseNote, setReleaseNote] = useState('');
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant: 'danger' | 'primary';
+    action: () => Promise<unknown> | unknown;
+  } | null>(null);
 
   const columns = useMemo(() => getProjectColumns(project), [project]);
   const activeColumnIds = useMemo(
@@ -141,6 +177,22 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     [assets, project.id]
   );
 
+  const availableCycles = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of projectTasks) {
+      if (t.cycle?.trim()) set.add(t.cycle.trim());
+    }
+    return Array.from(set).sort();
+  }, [projectTasks]);
+
+  const availableSprints = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of projectTasks) {
+      if (t.sprint?.trim()) set.add(t.sprint.trim());
+    }
+    return Array.from(set).sort();
+  }, [projectTasks]);
+
   const filteredTasks = useMemo(() => {
     return projectTasks.filter((task) => {
       if (search.trim()) {
@@ -151,13 +203,17 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
         const hit =
           task.title.toLowerCase().includes(q) ||
           task.description.toLowerCase().includes(q) ||
-          assigneeName.includes(q);
+          assigneeName.includes(q) ||
+          (task.cycle ?? '').toLowerCase().includes(q) ||
+          (task.sprint ?? '').toLowerCase().includes(q);
         if (!hit) return false;
       }
       if (roleFilter !== 'ALL' && task.roleTag !== roleFilter) return false;
       if (priorityFilter !== 'ALL' && (task.priority || 'normal') !== priorityFilter) {
         return false;
       }
+      if (cycleFilter !== 'ALL' && (task.cycle || '') !== cycleFilter) return false;
+      if (sprintFilter !== 'ALL' && (task.sprint || '') !== sprintFilter) return false;
       if (onlyMine && (!user || task.assigneeId !== user.uid)) return false;
       if (onlyTodo && !todoColumnIds.has(task.status)) return false;
       if (onlyRisk && getTaskBlockerState(task, activeColumnIds).level === 'ok') {
@@ -170,6 +226,8 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     search,
     roleFilter,
     priorityFilter,
+    cycleFilter,
+    sprintFilter,
     onlyMine,
     onlyTodo,
     onlyRisk,
@@ -183,10 +241,64 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     ? projectTasks.find((t) => t.id === selectedTaskId) ?? null
     : null;
 
+  const openCreateModal = () => {
+    setEditingTaskId(null);
+    setTitle('');
+    setDescription('');
+    setRoleTag(GAME_ROLES[0]);
+    setEstimatedHours('2–3h');
+    setDueDate('');
+    setPriority('normal');
+    setCycle('Cykl #1');
+    setSprint('');
+    setPrUrl('');
+    setAssigneeIdForm('');
+    setInitialColId(columns[0]?.id || 'todo');
+    setNewTaskOpen(true);
+  };
+
+  const openQuickEditModal = (task: TaskItem) => {
+    setEditingTaskId(task.id);
+    setTitle(task.title);
+    setDescription(task.description);
+    setRoleTag(task.roleTag);
+    setEstimatedHours(task.estimatedHours || '2–3h');
+    setDueDate(task.dueDate ? task.dueDate.slice(0, 10) : '');
+    setPriority(task.priority || 'normal');
+    setCycle(task.cycle || '');
+    setSprint(task.sprint || '');
+    setPrUrl(task.prUrl || '');
+    setAssigneeIdForm(task.assigneeId || '');
+    setInitialColId(task.status);
+    setNewTaskOpen(true);
+  };
+
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
     const safePr = sanitizeSafeUrl(prUrl);
+
+    if (editingTaskId) {
+      const ok = await editTask(editingTaskId, {
+        title: title.trim(),
+        description: description.trim(),
+        roleTag,
+        estimatedHours: estimatedHours.trim() || '2–4h',
+        status: initialColId || 'todo',
+        dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+        priority,
+        cycle: cycle.trim(),
+        sprint: sprint.trim(),
+        prUrl: safePr ?? '',
+        ...(isAdmin ? { assigneeId: assigneeIdForm || null } : {}),
+      });
+      if (ok) {
+        setEditingTaskId(null);
+        setNewTaskOpen(false);
+      }
+      return;
+    }
+
     const ok = await addTask({
       id: `task-${Date.now().toString(36)}`,
       projectId: project.id,
@@ -195,12 +307,14 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
       roleTag,
       estimatedHours: estimatedHours.trim() || '2–4h',
       status: initialColId || 'todo',
-      assigneeId: null,
-      claimedAt: null,
-      lastUpdateAt: null,
+      assigneeId: isAdmin && assigneeIdForm ? assigneeIdForm : null,
+      claimedAt: isAdmin && assigneeIdForm ? new Date().toISOString() : null,
+      lastUpdateAt: isAdmin && assigneeIdForm ? new Date().toISOString() : null,
       lastNote: '',
       ...(dueDate ? { dueDate: new Date(dueDate).toISOString() } : {}),
       priority,
+      ...(cycle.trim() ? { cycle: cycle.trim() } : {}),
+      ...(sprint.trim() ? { sprint: sprint.trim() } : {}),
       ...(safePr ? { prUrl: safePr } : {}),
       comments: [],
       createdBy: user?.uid || 'admin',
@@ -211,9 +325,96 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
       setDescription('');
       setDueDate('');
       setPriority('normal');
+      setSprint('');
       setPrUrl('');
+      setAssigneeIdForm('');
       setNewTaskOpen(false);
     }
+  };
+
+  const handleCopyTsvForSheets = async () => {
+    try {
+      const tsv = serializeTasksToDelimited(projectTasks, users, '\t');
+      await navigator.clipboard.writeText(tsv);
+      showToast(
+        'Skopiowano tablicę dla Google Sheets',
+        'success',
+        'Otwórz Google Sheets i wklej (Ctrl+V).'
+      );
+    } catch {
+      showToast('Nie udało się skopiować do schowka', 'error');
+    }
+  };
+
+  const handleSheetImport = async () => {
+    const validStatuses = new Set(columns.map((c) => c.id));
+    const parsed = parseTasksFromSheetText(
+      sheetImportText,
+      users,
+      validStatuses,
+      columns[0]?.id || 'todo'
+    );
+    if (parsed.length === 0) {
+      showToast('Nie znaleziono poprawnych wierszy do importu', 'warning');
+      return;
+    }
+
+    setSheetImporting(true);
+    let createdCount = 0;
+    let updatedCount = 0;
+    const existingIds = new Set(projectTasks.map((t) => t.id));
+
+    for (const row of parsed) {
+      if (row.id && existingIds.has(row.id)) {
+        const ok = await editTask(row.id, {
+          title: row.title,
+          description: row.description,
+          roleTag: row.roleTag,
+          estimatedHours: row.estimatedHours,
+          status: row.status,
+          priority: row.priority,
+          cycle: row.cycle ?? '',
+          sprint: row.sprint ?? '',
+          dueDate: row.dueDate ?? null,
+          ...(isAdmin && row.assigneeId !== undefined ? { assigneeId: row.assigneeId } : {}),
+          ...(row.prUrl !== undefined ? { prUrl: sanitizeSafeUrl(row.prUrl) ?? '' } : {}),
+        });
+        if (ok) updatedCount += 1;
+      } else {
+        const newId = row.id || `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+        const ok = await addTask({
+          id: newId,
+          projectId: project.id,
+          title: row.title,
+          description: row.description,
+          roleTag: row.roleTag,
+          estimatedHours: row.estimatedHours,
+          status: row.status,
+          assigneeId: isAdmin && row.assigneeId ? row.assigneeId : null,
+          claimedAt: null,
+          lastUpdateAt: null,
+          lastNote: '',
+          dueDate: row.dueDate ?? null,
+          priority: row.priority,
+          ...(row.cycle ? { cycle: row.cycle } : {}),
+          ...(row.sprint ? { sprint: row.sprint } : {}),
+          ...(row.prUrl ? { prUrl: sanitizeSafeUrl(row.prUrl) ?? '' } : {}),
+          comments: [],
+          createdBy: user?.uid || 'admin',
+          createdAt: new Date().toISOString(),
+        });
+        if (ok) createdCount += 1;
+      }
+    }
+
+    setSheetImporting(false);
+    setSheetImportText('');
+    setSheetModalOpen(false);
+    showToast(
+      'Import zakończony',
+      'success',
+      `Dodano: ${createdCount} • Zaktualizowano: ${updatedCount}`
+    );
   };
 
   const handleSubmitProgress = async (e: React.FormEvent) => {
@@ -252,13 +453,21 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     setSearch('');
     setRoleFilter('ALL');
     setPriorityFilter('ALL');
+    setCycleFilter('ALL');
+    setSprintFilter('ALL');
     setOnlyMine(false);
     setOnlyTodo(false);
     setOnlyRisk(false);
   };
 
   return (
-    <section className="space-y-4">
+    <section
+      className={`space-y-4 ${
+        expandedWidth
+          ? 'lg:relative lg:left-1/2 lg:w-[calc(100vw-3rem)] lg:-translate-x-1/2'
+          : ''
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-white">
@@ -297,6 +506,36 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
             </button>
           </div>
 
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setExpandedWidth((v) => !v)}
+            className="hidden lg:inline-flex"
+            title="Rozciągnij tablicę na pełną szerokość ekranu"
+          >
+            {expandedWidth ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                Normalna szerokość
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" />
+                Pełna szerokość
+              </>
+            )}
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSheetModalOpen(true)}
+            title="Eksport lub import zadań do Google Sheets / CSV"
+          >
+            <Sheet className="h-3.5 w-3.5" />
+            Google Sheets
+          </Button>
+
           {isPmOrAdmin && (
             <>
               <Button
@@ -310,10 +549,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
               <Button
                 variant="primary"
                 size="sm"
-                onClick={() => {
-                  setInitialColId(columns[0]?.id || 'todo');
-                  setNewTaskOpen(true);
-                }}
+                onClick={openCreateModal}
               >
                 <Plus className="h-4 w-4" />
                 Dodaj zadanie
@@ -325,7 +561,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
 
       {/* Pasek filtrów przeciw chaosowi */}
       <Card className="space-y-3 p-4">
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
           <div className="relative lg:col-span-2">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
             <input
@@ -362,6 +598,32 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
             <option value="high">Wysoki</option>
             <option value="normal">Normalny</option>
             <option value="low">Niski</option>
+          </select>
+
+          <select
+            value={cycleFilter}
+            onChange={(e) => setCycleFilter(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+          >
+            <option value="ALL">Wszystkie cykle</option>
+            {availableCycles.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sprintFilter}
+            onChange={(e) => setSprintFilter(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+          >
+            <option value="ALL">Wszystkie sprinty</option>
+            {availableSprints.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -414,9 +676,18 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
       {viewMode === 'kanban' ? (
         <div
           className={
-            columns.length <= 3
+            expandedWidth
+              ? 'grid gap-4 pb-3'
+              : columns.length <= 3
               ? 'grid gap-5 lg:grid-cols-3'
               : 'flex gap-5 overflow-x-auto pb-3'
+          }
+          style={
+            expandedWidth
+              ? {
+                  gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(240px, 1fr))`,
+                }
+              : undefined
           }
         >
           {columns.map((col) => {
@@ -427,7 +698,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
               <div
                 key={col.id}
                 className={`flex flex-col rounded-xl border border-slate-800 bg-[#0d121c] p-4 ${
-                  columns.length > 3 ? 'min-w-[300px] flex-1' : ''
+                  !expandedWidth && columns.length > 3 ? 'min-w-[300px] flex-1' : 'min-w-0'
                 }`}
               >
                 <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
@@ -487,6 +758,16 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                                   {prio.label}
                                 </Badge>
                               )}
+                              {task.cycle && (
+                                <Badge variant="purple" mono>
+                                  {task.cycle}
+                                </Badge>
+                              )}
+                              {task.sprint && (
+                                <Badge variant="amber" mono>
+                                  {task.sprint}
+                                </Badge>
+                              )}
                             </div>
                             <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
                               <Clock
@@ -497,20 +778,31 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                             </span>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => setSelectedTaskId(task.id)}
-                            className="block w-full text-left group"
-                          >
-                            <h4 className="text-sm font-semibold text-white transition-colors group-hover:text-[var(--cl-accent)]">
-                              {task.title}
-                            </h4>
-                            {task.description && (
-                              <p className="mt-1 line-clamp-2 text-xs text-slate-400 leading-relaxed">
-                                {task.description}
-                              </p>
-                            )}
-                          </button>
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTaskId(task.id)}
+                              className="block min-w-0 flex-1 text-left group"
+                            >
+                              <h4 className="text-sm font-semibold text-white transition-colors group-hover:text-[var(--cl-accent)]">
+                                {task.title}
+                              </h4>
+                              {task.description && (
+                                <p className="mt-1 line-clamp-2 text-xs text-slate-400 leading-relaxed">
+                                  {task.description}
+                                </p>
+                              )}
+                            </button>
+                            <Link
+                              href={`/projekty/${project.slug}/zadania/${task.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Otwórz zadanie w nowej karcie"
+                              className="mt-0.5 shrink-0 rounded p-1 text-slate-500 transition-colors hover:bg-slate-800 hover:text-sky-300"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
 
                           {(due.level !== 'none' ||
                             commentCount > 0 ||
@@ -672,10 +964,17 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                                     variant="danger"
                                     size="sm"
                                     onClick={() =>
-                                      releaseTaskToPool(
-                                        task.id,
-                                        'Force Unlock (Anti-Blocker >48–72h) przez Admina.'
-                                      )
+                                      setConfirmState({
+                                        title: 'Zwolnić zadanie (Force Unlock)?',
+                                        description: `Czy na pewno chcesz zwolnić zadanie „${task.title}” z powrotem do puli DO WZIĘCIA?`,
+                                        confirmLabel: 'Force Unlock',
+                                        variant: 'danger',
+                                        action: () =>
+                                          releaseTaskToPool(
+                                            task.id,
+                                            'Force Unlock (Anti-Blocker >48–72h) przez Admina.'
+                                          ),
+                                      })
                                     }
                                   >
                                     <Unlock className="h-3.5 w-3.5" />
@@ -686,15 +985,34 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                             )}
 
                             {isPmOrAdmin && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => removeTask(task.id)}
-                                title="Usuń zadanie"
-                                className="ml-auto text-slate-500 hover:text-red-400"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
+                              <div className="ml-auto flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => openQuickEditModal(task)}
+                                  title="Szybka edycja zadania"
+                                  className="text-slate-400 hover:text-sky-300"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() =>
+                                    setConfirmState({
+                                      title: 'Usunąć zadanie?',
+                                      description: `Czy na pewno chcesz trwale usunąć zadanie „${task.title}”?`,
+                                      confirmLabel: 'Usuń zadanie',
+                                      variant: 'danger',
+                                      action: () => removeTask(task.id),
+                                    })
+                                  }
+                                  title="Usuń zadanie"
+                                  className="text-slate-500 hover:text-red-400"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
                             )}
                           </div>
                         </Card>
@@ -805,14 +1123,17 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
         onClose={() => setSelectedTaskId(null)}
       />
 
-      {/* Modal dodawania zadania */}
+      {/* Modal dodawania / szybkiej edycji zadania */}
       <Modal
         open={newTaskOpen}
-        onClose={() => setNewTaskOpen(false)}
+        onClose={() => {
+          setNewTaskOpen(false);
+          setEditingTaskId(null);
+        }}
         closeOnBackdrop={false}
-        title="Nowe zadanie"
-        subtitle="Dodaj zadanie z rolą, priorytetem i opcjonalnym terminem."
-        maxWidth="xl"
+        title={editingTaskId ? 'Szybka edycja zadania' : 'Nowe zadanie'}
+        subtitle="Edytor Markdown, rola, priorytet, cykl/sprint oraz przypisanie wykonawcy."
+        maxWidth="2xl"
       >
         <form onSubmit={handleCreateTask} className="space-y-4">
           <div>
@@ -822,6 +1143,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
             <input
               type="text"
               required
+              maxLength={140}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="np. Prosty licznik amunicji na HUD"
@@ -831,14 +1153,9 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
 
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-300">
-              Opis / kryteria ukończenia
+              Opis / kryteria ukończenia (Markdown)
             </label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
-            />
+            <MarkdownEditor value={description} onChange={setDescription} rows={5} />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
@@ -860,7 +1177,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-300">
-                Kolumna startowa
+                Kolumna
               </label>
               <select
                 value={initialColId}
@@ -880,6 +1197,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
               </label>
               <input
                 type="text"
+                maxLength={30}
                 value={estimatedHours}
                 onChange={(e) => setEstimatedHours(e.target.value)}
                 placeholder="np. 2–4h"
@@ -888,7 +1206,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-300">
                 Priorytet
@@ -906,6 +1224,32 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-300">
+                Cykl
+              </label>
+              <input
+                type="text"
+                maxLength={40}
+                value={cycle}
+                onChange={(e) => setCycle(e.target.value)}
+                placeholder="np. Cykl #1"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Sprint
+              </label>
+              <input
+                type="text"
+                maxLength={40}
+                value={sprint}
+                onChange={(e) => setSprint(e.target.value)}
+                placeholder="np. Sprint 1"
+                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
                 Termin (opcjonalnie)
               </label>
               <input
@@ -915,6 +1259,9 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                 className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 font-mono text-xs text-white"
               />
             </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-300">
                 Link PR / Issue (opcjonalnie)
@@ -927,6 +1274,25 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                 className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white"
               />
             </div>
+            {isAdmin && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Wykonawca (Admin — zmiana ownera)
+                </label>
+                <select
+                  value={assigneeIdForm}
+                  onChange={(e) => setAssigneeIdForm(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white"
+                >
+                  <option value="">— Wolne (brak przypisania) —</option>
+                  {users.map((u) => (
+                    <option key={u.uid} value={u.uid}>
+                      {u.displayName} ({ROLE_SHORT_LABELS[u.primaryRole] ?? u.primaryRole})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -1003,6 +1369,99 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
           </div>
         </form>
       </Modal>
+
+      {/* Modal Google Sheets / CSV Eksport & Import */}
+      <Modal
+        open={sheetModalOpen}
+        onClose={() => setSheetModalOpen(false)}
+        title="Eksport / Import Google Sheets (CSV / TSV)"
+        subtitle={`Projekt: ${project.title} • ${projectTasks.length} zadań`}
+        maxWidth="xl"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2 rounded-xl border border-slate-800 bg-[#0b0e14] p-4">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => downloadTasksCsv(project.slug, projectTasks, users)}
+            >
+              <Download className="h-4 w-4" />
+              Pobierz plik CSV (UTF-8)
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCopyTsvForSheets()}
+            >
+              <Copy className="h-4 w-4" />
+              Kopiuj do wklejenia w Google Sheets (Ctrl+V)
+            </Button>
+          </div>
+
+          {isPmOrAdmin ? (
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-[#0b0e14] p-4">
+              <p className="text-xs font-semibold text-white">
+                Import z Google Sheets / CSV (aktualizuje istniejące po kolumnie <code>id</code> lub dodaje nowe):
+              </p>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-700 bg-[#111622] px-3 py-1.5 text-xs text-slate-200 hover:border-slate-500">
+                <Upload className="h-3.5 w-3.5 text-sky-400" />
+                Wczytaj plik .csv
+                <input
+                  type="file"
+                  accept=".csv,.tsv,text/csv,text/tab-separated-values"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const txt = await f.text();
+                    setSheetImportText(txt);
+                  }}
+                />
+              </label>
+              <textarea
+                rows={6}
+                value={sheetImportText}
+                onChange={(e) => setSheetImportText(e.target.value)}
+                placeholder="Wklej tutaj tabelę skopiowaną z Google Sheets (TSV) albo zawartość pliku CSV..."
+                className="w-full rounded-lg border border-slate-700 bg-[#111622] p-3 font-mono text-[11px] text-white focus:border-[var(--cl-accent)] focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setSheetModalOpen(false)}>
+                  Zamknij
+                </Button>
+                <Button
+                  type="button"
+                  variant="emerald"
+                  size="sm"
+                  disabled={sheetImporting || !sheetImportText.trim()}
+                  onClick={() => void handleSheetImport()}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {sheetImporting ? 'Importowanie...' : 'Importuj zadania'}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">
+              Import zadań z Google Sheets jest dostępny dla moderatorów i administratorów.
+            </p>
+          )}
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        description={confirmState?.description ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        onConfirm={async () => {
+          if (confirmState) await confirmState.action();
+        }}
+        onClose={() => setConfirmState(null)}
+      />
     </section>
   );
 }

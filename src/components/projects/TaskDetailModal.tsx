@@ -12,14 +12,17 @@ import {
   Send,
 } from 'lucide-react';
 import {
+  GAME_ROLES,
   ROLE_SHORT_LABELS,
   type AssetItem,
   type BoardColumn,
+  type GameRole,
   type Project,
   type TaskItem,
   type TaskPriority,
   type UserProfile,
 } from '@/types';
+import { MarkdownEditor, MarkdownView } from '@/components/ui/MarkdownEditor';
 import {
   formatDateTimePL,
   getDueDateState,
@@ -59,8 +62,8 @@ export function TaskDetailModal({
   linkedAssets,
   onClose,
 }: TaskDetailModalProps) {
-  const { user, profile, isPmOrAdmin } = useAuth();
-  const { postTaskComment, moveTaskStatus, editTask } = useData();
+  const { user, profile, isAdmin, isPmOrAdmin } = useAuth();
+  const { users, postTaskComment, moveTaskStatus, editTask } = useData();
 
   const [commentText, setCommentText] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
@@ -68,18 +71,26 @@ export function TaskDetailModal({
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editRole, setEditRole] = useState<GameRole>(GAME_ROLES[0]);
   const [editDueDate, setEditDueDate] = useState('');
   const [editPriority, setEditPriority] = useState<TaskPriority>('normal');
+  const [editCycle, setEditCycle] = useState('');
+  const [editSprint, setEditSprint] = useState('');
   const [editPrUrl, setEditPrUrl] = useState('');
+  const [editAssigneeId, setEditAssigneeId] = useState('');
 
   useEffect(() => {
     if (task) {
       setEditing(false);
       setEditTitle(task.title);
       setEditDesc(task.description);
+      setEditRole(task.roleTag);
       setEditDueDate(task.dueDate ? task.dueDate.slice(0, 10) : '');
       setEditPriority(task.priority || 'normal');
+      setEditCycle(task.cycle || '');
+      setEditSprint(task.sprint || '');
       setEditPrUrl(task.prUrl || '');
+      setEditAssigneeId(task.assigneeId || '');
       setCommentText('');
     }
   }, [task]);
@@ -126,9 +137,13 @@ export function TaskDetailModal({
     const ok = await editTask(task.id, {
       title: editTitle.trim(),
       description: editDesc.trim(),
+      roleTag: editRole,
       dueDate: editDueDate ? new Date(editDueDate).toISOString() : null,
       priority: editPriority,
+      cycle: editCycle.trim(),
+      sprint: editSprint.trim(),
       prUrl: safePr,
+      ...(isAdmin ? { assigneeId: editAssigneeId || null } : {}),
     });
     if (ok) setEditing(false);
   };
@@ -171,6 +186,16 @@ export function TaskDetailModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/projekty/${project.slug}/zadania/${task.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Button variant="ghost" size="sm" title="Otwórz zadanie jako osobną kartę przeglądarki">
+                <ExternalLink className="h-3.5 w-3.5" />
+                Nowa karta
+              </Button>
+            </Link>
             {canMove && (
               <select
                 value={task.status}
@@ -218,12 +243,64 @@ export function TaskDetailModal({
               onChange={(e) => setEditTitle(e.target.value)}
               className="w-full rounded-lg border border-slate-700 bg-[#111622] px-3 py-2 text-sm text-white focus:border-[var(--cl-accent)] focus:outline-none"
             />
-            <textarea
-              rows={3}
-              value={editDesc}
-              onChange={(e) => setEditDesc(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-[#111622] px-3 py-2 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
-            />
+            <MarkdownEditor value={editDesc} onChange={setEditDesc} rows={5} />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">Rola / Kategoria</label>
+                <select
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value as GameRole)}
+                  className="w-full rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white"
+                >
+                  {GAME_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_SHORT_LABELS[r] ?? r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">Cykl</label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={editCycle}
+                  onChange={(e) => setEditCycle(e.target.value)}
+                  placeholder="np. Cykl #1"
+                  className="w-full rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">Sprint</label>
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={editSprint}
+                  onChange={(e) => setEditSprint(e.target.value)}
+                  placeholder="np. Sprint 1"
+                  className="w-full rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
+            </div>
+            {isAdmin && (
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-400">
+                  Wykonawca (Admin — zmiana ownera)
+                </label>
+                <select
+                  value={editAssigneeId}
+                  onChange={(e) => setEditAssigneeId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white"
+                >
+                  <option value="">— Wolne (brak przypisania) —</option>
+                  {users.map((u) => (
+                    <option key={u.uid} value={u.uid}>
+                      {u.displayName} ({ROLE_SHORT_LABELS[u.primaryRole] ?? u.primaryRole})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-[11px] text-slate-400">Termin</label>
@@ -268,9 +345,7 @@ export function TaskDetailModal({
           </form>
         ) : (
           <div className="space-y-3 rounded-xl border border-slate-800 bg-[#0b0e14] p-4">
-            <p className="whitespace-pre-line text-sm text-slate-300 leading-relaxed">
-              {task.description || 'Brak dodatkowego opisu.'}
-            </p>
+            <MarkdownView content={task.description} />
             {task.lastNote && (
               <div
                 className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${

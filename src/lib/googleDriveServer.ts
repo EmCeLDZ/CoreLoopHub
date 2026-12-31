@@ -58,6 +58,8 @@ export const ALLOWED_ASSET_EXTENSIONS = [
   '.mp3',
   '.ogg',
   '.flac',
+  '.m4a',
+  '.webma',
   '.zip',
   '.7z',
   '.pdf',

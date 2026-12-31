@@ -43,7 +43,7 @@ export function TeamsBoard({ onInspectUser }: TeamsBoardProps) {
   const [neededRoles, setNeededRoles] = useState<GameRole[]>([
     'Programowanie — Unreal Engine (Blueprints / C++)',
     'Grafika 3D / Modele / Tekstury',
-    'Game Design / Level Design',
+    'Game Design / Mechaniki',
   ]);
   const [saving, setSaving] = useState(false);
 
@@ -63,7 +63,7 @@ export function TeamsBoard({ onInspectUser }: TeamsBoardProps) {
     setNeededRoles([
       'Programowanie — Unreal Engine (Blueprints / C++)',
       'Grafika 3D / Modele / Tekstury',
-      'Game Design / Level Design',
+      'Game Design / Mechaniki',
     ]);
     setModalOpen(true);
   };

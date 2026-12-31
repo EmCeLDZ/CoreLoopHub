@@ -4,12 +4,14 @@ export const GAME_ROLES = [
   'Programowanie — Unreal Engine (Blueprints / C++)',
   'Programowanie — Unity (C#)',
   'Programowanie — Godot (GDScript / C#)',
-  'Grafika 2D / Concept Art / UI',
+  'Grafika 2D / Concept Art',
+  'UI / UX / Interfejs',
   'Grafika 3D / Modele / Tekstury',
   'Animacja',
   'VFX',
   'Audio / Dźwięk / Muzyka',
-  'Game Design / Level Design',
+  'Game Design / Mechaniki',
+  'Level Design / Blokady',
   'Narrative Design / Fabuła / Lore',
   'QA / Testowanie / Feedback',
   'Organizacja / PM / Produkcja',
@@ -22,12 +24,14 @@ export const ROLE_SHORT_LABELS: Record<GameRole, string> = {
   'Programowanie — Unreal Engine (Blueprints / C++)': 'UE5 BP/C++',
   'Programowanie — Unity (C#)': 'Unity C#',
   'Programowanie — Godot (GDScript / C#)': 'Godot',
-  'Grafika 2D / Concept Art / UI': '2D / UI',
+  'Grafika 2D / Concept Art': '2D / Concept',
+  'UI / UX / Interfejs': 'UI / UX',
   'Grafika 3D / Modele / Tekstury': '3D / Modele',
   'Animacja': 'Animacja',
   'VFX': 'VFX',
   'Audio / Dźwięk / Muzyka': 'Audio',
-  'Game Design / Level Design': 'Design / LD',
+  'Game Design / Mechaniki': 'Game Design',
+  'Level Design / Blokady': 'Level Design',
   'Narrative Design / Fabuła / Lore': 'Narrative',
   'QA / Testowanie / Feedback': 'QA',
   'Organizacja / PM / Produkcja': 'PM / Org',
@@ -35,8 +39,11 @@ export const ROLE_SHORT_LABELS: Record<GameRole, string> = {
 };
 
 export function normalizeGameRole(role: string): GameRole {
-  if (role === 'Game Design / Level Design / Fabuła') {
-    return 'Game Design / Level Design';
+  if (role === 'Grafika 2D / Concept Art / UI') {
+    return 'Grafika 2D / Concept Art';
+  }
+  if (role === 'Game Design / Level Design' || role === 'Game Design / Level Design / Fabuła') {
+    return 'Game Design / Mechaniki';
   }
   if ((GAME_ROLES as readonly string[]).includes(role)) {
     return role as GameRole;
@@ -301,6 +308,8 @@ export interface TaskItem {
   lastNote: string;
   dueDate?: string | null;
   priority?: TaskPriority;
+  cycle?: string;
+  sprint?: string;
   prUrl?: string;
   comments?: TaskComment[];
   createdBy: string;

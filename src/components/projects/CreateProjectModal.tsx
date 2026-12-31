@@ -74,7 +74,7 @@ export function CreateProjectModal({
   );
   const [neededRoles, setNeededRoles] = useState<GameRole[]>([
     'Programowanie — Unreal Engine (Blueprints / C++)',
-    'Game Design / Level Design',
+    'Game Design / Mechaniki',
     'Grafika 3D / Modele / Tekstury',
   ]);
   const [submitting, setSubmitting] = useState(false);
@@ -120,7 +120,7 @@ export function CreateProjectModal({
       setCoreLoopText('Wejdź na mapę\nZbierz zasób\nWróć i ulepsz sprzęt');
       setNeededRoles([
         'Programowanie — Unreal Engine (Blueprints / C++)',
-        'Game Design / Level Design',
+        'Game Design / Mechaniki',
         'Grafika 3D / Modele / Tekstury',
       ]);
     }

@@ -174,7 +174,7 @@ export function AssetVault() {
     if (/\.(glb|gltf)$/.test(clean)) return 'model3d';
     if (/\.(fbx|obj)$/.test(clean)) return 'model3d_fbx';
     if (/\.(png|jpe?g|webp|svg|gif)$/.test(clean)) return 'image';
-    if (/\.(mp3|wav|ogg|flac)$/.test(clean)) return 'audio';
+    if (/\.(mp3|wav|ogg|flac|m4a|webma)$/.test(clean)) return 'audio';
     if (/\.(mp4|webm)$/.test(clean)) return 'video';
     if (/\.(pdf|txt|md)$/.test(clean)) return 'doc';
     return null;

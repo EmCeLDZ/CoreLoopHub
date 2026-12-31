@@ -121,13 +121,15 @@ service cloud.firestore {
 
       allow update: if isAdmin()
         || isPmOrAdmin()
-        // Przejęcie wolnego zadania z puli DO WZIĘCIA (tylko członek tego projektu)
+        // Przejęcie wolnego zadania z dowolnej kolumny backlog/DO WZIĘCIA (tylko członek tego projektu)
         || (
           isSignedIn()
           && isProjectMember(resource.data.projectId)
-          && resource.data.status == 'todo'
-          && request.resource.data.status == 'in_progress'
+          && (resource.data.assigneeId == null || resource.data.assigneeId == '')
           && request.resource.data.assigneeId == request.auth.uid
+          && request.resource.data.projectId == resource.data.projectId
+          && request.resource.data.title == resource.data.title
+          && request.resource.data.description == resource.data.description
           && optStr(request.resource.data, 'lastNote', 500)
         )
         // Raportowanie postępu, ukończenie lub dobrowolne zwolnienie własnego zadania
