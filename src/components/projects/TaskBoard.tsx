@@ -1340,17 +1340,19 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                                   variant={isCoAssignee ? 'ghost' : 'outline'}
                                   size="sm"
                                   className="w-full"
-                                  onClick={() => {
+                                  onClick={async () => {
                                     const next = isCoAssignee
                                       ? coAssigneeIds.filter((id) => id !== user.uid)
                                       : [...coAssigneeIds, user.uid];
-                                    void editTask(task.id, { coAssigneeIds: next });
-                                    showToast(
-                                      isCoAssignee
-                                        ? 'Wypisano z zadania grupowego'
-                                        : 'Dopisałeś się do zadania grupowego!',
-                                      'info'
-                                    );
+                                    const ok = await editTask(task.id, { coAssigneeIds: next });
+                                    if (ok) {
+                                      showToast(
+                                        isCoAssignee
+                                          ? 'Wypisano z zadania grupowego'
+                                          : 'Dopisałeś się do zadania grupowego!',
+                                        'info'
+                                      );
+                                    }
                                   }}
                                 >
                                   {isCoAssignee ? 'Wypisz się ze wsparcia' : '+ Dopisz się do zadania'}
