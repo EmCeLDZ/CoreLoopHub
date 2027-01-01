@@ -23,6 +23,7 @@ import * as fs from '@/lib/firestoreService';
 import { getProjectColumns, slugify } from '@/lib/utils';
 import { calculateUserXp, type UserXpSummary } from '@/lib/xpSystem';
 import { notifyDiscordClient } from '@/lib/notifyClient';
+import { playClaimSound, playCompleteOrReviewSound } from '@/lib/soundFx';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import {
@@ -500,11 +501,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const claimTaskItem = useCallback(
-    (taskId: string, userId: string) =>
-      wrapWrite(
+    async (taskId: string, userId: string) => {
+      const ok = await wrapWrite(
         () => fs.claimTask(taskId, userId),
         'Przejęto zadanie! Licznik 48–72h wystartował.'
-      ),
+      );
+      if (ok) playClaimSound();
+      return ok;
+    },
     [wrapWrite]
   );
 
@@ -571,6 +575,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         'Zadanie oznaczone jako GOTOWE!'
       );
       if (ok) {
+        playCompleteOrReviewSound(true);
         const t = tasks.find((x) => x.id === taskId);
         void emitDiscord(
           'task_completed',
@@ -596,11 +601,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const moveTaskStatus = useCallback(
-    (taskId: string, status: string, note?: string, resetTimer = false) =>
-      wrapWrite(
+    async (taskId: string, status: string, note?: string, resetTimer = false) => {
+      const ok = await wrapWrite(
         () => fs.moveTaskToStatus(taskId, status, note, resetTimer),
         'Przeniesiono zadanie do nowej kolumny'
-      ),
+      );
+      if (ok) {
+        const lower = status.toLowerCase();
+        if (lower.includes('done') || lower.includes('gotowe')) {
+          playCompleteOrReviewSound(true);
+        } else if (lower.includes('review') || lower.includes('przegl')) {
+          playCompleteOrReviewSound(false);
+        }
+      }
+      return ok;
+    },
     [wrapWrite]
   );
 

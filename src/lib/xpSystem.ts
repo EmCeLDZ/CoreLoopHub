@@ -37,6 +37,101 @@ export interface XpBadge {
   target: number;
 }
 
+export interface LevelUnlockPerk {
+  id: string;
+  level: number;
+  label: string;
+  description: string;
+  kind: 'theme' | 'gradient' | 'card' | 'feature';
+}
+
+export const LEVEL_UNLOCKS: LevelUnlockPerk[] = [
+  {
+    id: 'theme-blueprint',
+    level: 1,
+    label: 'Motyw: Blueprint Cyan',
+    description: 'Domyślny motyw taktyczny CoreLoop dostępny od startu.',
+    kind: 'theme',
+  },
+  {
+    id: 'theme-emerald',
+    level: 2,
+    label: 'Motyw: Emerald Matrix',
+    description: 'Odblokowuje zieloną paletę Matrix w konfiguratorze motywów.',
+    kind: 'theme',
+  },
+  {
+    id: 'theme-violet',
+    level: 3,
+    label: 'Motyw: Cyber Violet',
+    description: 'Odblokowuje fioletowy motyw cyberpunkowy + przełącznik dźwięków UI.',
+    kind: 'theme',
+  },
+  {
+    id: 'theme-amber',
+    level: 4,
+    label: 'Motyw: Solar Amber + Własny HEX',
+    description: 'Odblokowuje bursztynowy motyw oraz dowolny własny kolor akcentu HEX.',
+    kind: 'feature',
+  },
+  {
+    id: 'theme-crimson',
+    level: 5,
+    label: 'Motyw: Crimson Core + Poświata Neon',
+    description: 'Odblokowuje karmazynowy motyw i tryb poświaty Next-Gen Neon.',
+    kind: 'theme',
+  },
+  {
+    id: 'card-silver-aura',
+    level: 6,
+    label: 'Srebrna aura Karty Postaci',
+    description: 'Karta postaci zyskuje wyraźniejszą srebrną obwódkę i badge rangi.',
+    kind: 'card',
+  },
+  {
+    id: 'feature-gradients',
+    level: 8,
+    label: 'Gradienty w motywach (Aurora & Sunset)',
+    description: 'Odblokowuje gradientowe akcenty na przyciskach, paskach i nagłówkach.',
+    kind: 'gradient',
+  },
+  {
+    id: 'card-holo',
+    level: 9,
+    label: 'Holograficzny połysk Karty Postaci',
+    description: 'Animowany błysk światła oraz pulsująca poświata wokół awatara.',
+    kind: 'card',
+  },
+  {
+    id: 'theme-acid',
+    level: 10,
+    label: 'Motyw: Matrix Acid + Gradient Neon Mint',
+    description: 'Ekskluzywna paleta dla weteranów z ponad 3 200 XP.',
+    kind: 'gradient',
+  },
+  {
+    id: 'card-conic-ring',
+    level: 12,
+    label: 'Obrotowy pierścień Mityczny',
+    description: 'Animowany pierścień energetyczny wokół awatara oraz gradient Mythic Prism.',
+    kind: 'card',
+  },
+  {
+    id: 'feature-ultra-fx',
+    level: 15,
+    label: 'Pakiet Ultra FX & Korona Legendy',
+    description: 'Wzmocniona poświata kart i odznaka Legendy Cyklu.',
+    kind: 'feature',
+  },
+  {
+    id: 'theme-celestial',
+    level: 20,
+    label: 'Motyw: Celestial Gold (Prestige)',
+    description: 'Najwyższa kosmetyczna nagroda dla twórców z 22 000+ XP.',
+    kind: 'theme',
+  },
+];
+
 export interface UserXpSummary {
   totalXp: number;
   level: number;
@@ -57,10 +152,9 @@ export interface UserXpSummary {
   assetsCount: number;
   approvedAssetsCount: number;
   mentorPairsCount: number;
-  /** Tylko zdobyte osiągnięcia (dla kompatybilności wstecznej i kompaktowych list) */
   badges: XpBadge[];
-  /** Pełna lista osiągnięć (zdobyte + do zdobycia z paskiem postępu) */
   allAchievements: XpBadge[];
+  nextUnlock: LevelUnlockPerk | null;
 }
 
 export const LEVEL_THRESHOLDS: Array<{
@@ -89,6 +183,16 @@ export const LEVEL_THRESHOLDS: Array<{
   { level: 18, minXp: 15500, title: 'Kowal Światów', tier: 'celestial' },
   { level: 19, minXp: 18500, title: 'Ikona Społeczności', tier: 'celestial' },
   { level: 20, minXp: 22000, title: 'Nieśmiertelny Twórca', tier: 'celestial' },
+  { level: 21, minXp: 26000, title: 'Władca Cykli', tier: 'celestial' },
+  { level: 22, minXp: 30000, title: 'Stwórca Mechanik', tier: 'celestial' },
+  { level: 23, minXp: 34500, title: 'Mentor Pokoleń', tier: 'celestial' },
+  { level: 24, minXp: 39000, title: 'Głos Studia', tier: 'celestial' },
+  { level: 25, minXp: 44000, title: 'Mityczny Deweloper', tier: 'celestial' },
+  { level: 26, minXp: 49000, title: 'Patron CoreLoop', tier: 'celestial' },
+  { level: 27, minXp: 54500, title: 'Architekt Wymiarów', tier: 'celestial' },
+  { level: 28, minXp: 60000, title: 'Strażnik Repo', tier: 'celestial' },
+  { level: 29, minXp: 66000, title: 'Srebrny Orzeł Gamedevu', tier: 'celestial' },
+  { level: 30, minXp: 72500, title: 'Apex CoreLoop', tier: 'celestial' },
 ];
 
 export const LEVEL_TIER_META: Record<
@@ -170,14 +274,14 @@ export function getLevelFromXp(totalXp: number): {
 } {
   const last = LEVEL_THRESHOLDS[LEVEL_THRESHOLDS.length - 1];
   if (totalXp >= last.minXp) {
-    const step = 4000;
+    const step = 7500;
     const extraLevels = Math.floor((totalXp - last.minXp) / step);
     const level = last.level + extraLevels;
     const floor = last.minXp + extraLevels * step;
     const next = floor + step;
     return {
       level,
-      title: level > 20 ? `Nieśmiertelny Twórca +${level - 20}` : last.title,
+      title: level > last.level ? `${last.title} +${level - last.level}` : last.title,
       tier: 'celestial',
       currentLevelFloor: floor,
       nextLevelTarget: next,
@@ -192,7 +296,7 @@ export function getLevelFromXp(totalXp: number): {
       current = LEVEL_THRESHOLDS[i];
       next = LEVEL_THRESHOLDS[i + 1] ?? {
         level: current.level + 1,
-        minXp: current.minXp + 4000,
+        minXp: current.minXp + 7500,
         title: last.title,
         tier: 'celestial' as LevelTier,
       };
@@ -239,10 +343,18 @@ export function calculateUserXp(
   let completedTasksCount = 0;
   let highPriorityTasksCount = 0;
   let prCompletedTasksCount = 0;
+  let commentsWrittenCount = 0;
+  let filesDocumentedCount = 0;
   const completedProjectIds = new Set<string>();
 
   for (const t of data.tasks) {
+    if (Array.isArray(t.comments)) {
+      commentsWrittenCount += t.comments.filter((c) => c.authorId === uid).length;
+    }
     if (t.assigneeId !== uid) continue;
+    if (Array.isArray(t.targetFiles) && t.targetFiles.length > 0) {
+      filesDocumentedCount += 1;
+    }
     if (doneSet.has(t.status)) {
       completedTasksCount += 1;
       completedProjectIds.add(t.projectId);
@@ -258,9 +370,11 @@ export function calculateUserXp(
   let assetsXp = 0;
   let assetsCount = 0;
   let approvedAssetsCount = 0;
+  const assetFoldersUsed = new Set<string>();
   for (const a of data.assets) {
     if (a.uploaderId !== uid) continue;
     assetsCount += 1;
+    assetFoldersUsed.add(a.folderId);
     if (a.status === 'Zatwierdzone') {
       approvedAssetsCount += 1;
       assetsXp += 70;
@@ -291,12 +405,14 @@ export function calculateUserXp(
     goingCount * 20 +
     pitchVotesCount * 10 +
     authoredPitches.length * 25 +
-    promotedPitchesCount * 150;
+    promotedPitchesCount * 150 +
+    Math.min(commentsWrittenCount, 40) * 5;
 
   const totalXp = profileXp + tasksXp + assetsXp + mentoringXp + communityXp;
   const lvl = getLevelFromXp(totalXp);
 
   const allAchievements: XpBadge[] = [
+    // ZADANIA
     {
       id: 'first-task',
       label: 'Pierwsza Cegiełka',
@@ -338,6 +454,16 @@ export function calculateUserXp(
       target: 25,
     },
     {
+      id: 'task-titan',
+      label: 'Tytan Produkcji',
+      description: 'Ukończ 50 zadań z tablicy.',
+      rarity: 'legendary',
+      category: 'tasks',
+      unlocked: completedTasksCount >= 50,
+      progress: Math.min(completedTasksCount, 50),
+      target: 50,
+    },
+    {
       id: 'critical-hero',
       label: 'Pogromca Krytyków',
       description: 'Ukończ 2 zadania o priorytecie Wysoki lub Krytyczny.',
@@ -348,13 +474,33 @@ export function calculateUserXp(
       target: 2,
     },
     {
+      id: 'firefighter',
+      label: 'Strażak Projektu',
+      description: 'Ukończ 10 zadań o priorytecie Wysoki lub Krytyczny.',
+      rarity: 'epic',
+      category: 'tasks',
+      unlocked: highPriorityTasksCount >= 10,
+      progress: Math.min(highPriorityTasksCount, 10),
+      target: 10,
+    },
+    {
       id: 'pr-contributor',
       label: 'Czysty PR',
-      description: 'Ukończ 3 zadania z podpiętym linkiem do Pull Requesta / Issue.',
+      description: 'Ukończ 3 zadania z podpiętym linkiem PR / Issue.',
       rarity: 'rare',
       category: 'tasks',
       unlocked: prCompletedTasksCount >= 3,
       progress: Math.min(prCompletedTasksCount, 3),
+      target: 3,
+    },
+    {
+      id: 'repo-guardian',
+      label: 'Strażnik Repo',
+      description: 'Oznacz pliki robocze (soft lock) w 3 swoich zadaniach.',
+      rarity: 'common',
+      category: 'tasks',
+      unlocked: filesDocumentedCount >= 3,
+      progress: Math.min(filesDocumentedCount, 3),
       target: 3,
     },
     {
@@ -367,6 +513,8 @@ export function calculateUserXp(
       progress: Math.min(completedProjectIds.size, 2),
       target: 2,
     },
+
+    // ASSETY
     {
       id: 'asset-creator',
       label: 'Dostawca Assetów',
@@ -398,6 +546,18 @@ export function calculateUserXp(
       target: 10,
     },
     {
+      id: 'asset-multitool',
+      label: 'Kreatywny Kombajn',
+      description: 'Dodaj assety do co najmniej 3 różnych kategorii folderów.',
+      rarity: 'rare',
+      category: 'assets',
+      unlocked: assetFoldersUsed.size >= 3,
+      progress: Math.min(assetFoldersUsed.size, 3),
+      target: 3,
+    },
+
+    // MENTORSTWO
+    {
       id: 'mentor-guide',
       label: 'Przewodnik',
       description: 'Weź pod swoje skrzydła co najmniej 1 osobę jako Mentor.',
@@ -417,6 +577,18 @@ export function calculateUserXp(
       progress: Math.min(mentorPairsCount, 5),
       target: 5,
     },
+    {
+      id: 'mentor-dean',
+      label: 'Dziekan Ekipy',
+      description: 'Wspieraj 12 osób jako Mentor.',
+      rarity: 'legendary',
+      category: 'mentoring',
+      unlocked: mentorPairsCount >= 12,
+      progress: Math.min(mentorPairsCount, 12),
+      target: 12,
+    },
+
+    // SPOŁECZNOŚĆ
     {
       id: 'community-voice',
       label: 'Głos Ekipy',
@@ -438,6 +610,28 @@ export function calculateUserXp(
       target: 3,
     },
     {
+      id: 'active-reviewer',
+      label: 'Głos Feedbacku',
+      description: 'Dodaj 5 komentarzy w dziennikach zadań.',
+      rarity: 'common',
+      category: 'community',
+      unlocked: commentsWrittenCount >= 5,
+      progress: Math.min(commentsWrittenCount, 5),
+      target: 5,
+    },
+    {
+      id: 'idea-author',
+      label: 'Inkubator Pomysłów',
+      description: 'Zgłoś własną koncepcję gry na Giełdzie Pomysłów.',
+      rarity: 'common',
+      category: 'community',
+      unlocked: authoredPitches.length >= 1,
+      progress: Math.min(authoredPitches.length, 1),
+      target: 1,
+    },
+
+    // MISTRZOSTWO
+    {
       id: 'pitch-winner',
       label: 'Wizjoner',
       description: 'Twój pomysł z Giełdy został awansowany do Aktywnych Projektów.',
@@ -448,18 +642,39 @@ export function calculateUserXp(
       target: 1,
     },
     {
-      id: 'coreloop-legend',
-      label: 'Legenda CoreLoop',
-      description: 'Osiągnij Poziom 10 lub wyższy na swoim koncie.',
-      rarity: 'legendary',
+      id: 'level-10',
+      label: 'Kustosz Builda (LVL 10)',
+      description: 'Osiągnij Poziom 10 na swoim koncie.',
+      rarity: 'epic',
       category: 'mastery',
       unlocked: lvl.level >= 10,
       progress: Math.min(lvl.level, 10),
       target: 10,
     },
+    {
+      id: 'coreloop-legend',
+      label: 'Legenda CoreLoop (LVL 15)',
+      description: 'Osiągnij Poziom 15 na swoim koncie.',
+      rarity: 'legendary',
+      category: 'mastery',
+      unlocked: lvl.level >= 15,
+      progress: Math.min(lvl.level, 15),
+      target: 15,
+    },
+    {
+      id: 'celestial-20',
+      label: 'Nieśmiertelny Twórca (LVL 20)',
+      description: 'Osiągnij Poziom 20 na swoim koncie.',
+      rarity: 'legendary',
+      category: 'mastery',
+      unlocked: lvl.level >= 20,
+      progress: Math.min(lvl.level, 20),
+      target: 20,
+    },
   ];
 
   const badges = allAchievements.filter((a) => a.unlocked);
+  const nextUnlock = LEVEL_UNLOCKS.find((u) => u.level > lvl.level) ?? null;
 
   return {
     totalXp,
@@ -478,5 +693,6 @@ export function calculateUserXp(
     mentorPairsCount,
     badges,
     allAchievements,
+    nextUnlock,
   };
 }

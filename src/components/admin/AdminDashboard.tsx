@@ -8,6 +8,7 @@ import {
   FolderKanban,
   Lightbulb,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Unlock,
   Users,
@@ -15,6 +16,7 @@ import {
 import { getTaskBlockerState } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
+import { useTheme } from '@/context/ThemeContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -24,6 +26,7 @@ import type { AppRole, ProjectStatus } from '@/types';
 
 export function AdminDashboard() {
   const { isAdmin, isDemoMode, user } = useAuth();
+  const { adminUnlockAll, setAdminUnlockAll } = useTheme();
   const {
     users,
     projects,
@@ -88,6 +91,32 @@ export function AdminDashboard() {
 
   return (
     <div className="space-y-8">
+      {/* Przełącznik trybu testowego bonusów RPG */}
+      <Card className="flex flex-wrap items-center justify-between gap-4 border-purple-500/35 bg-purple-950/15 p-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-purple-500/40 bg-purple-500/15 text-purple-300">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-white">
+              Tryb testowy bonusów RPG (Admin Preview)
+            </h2>
+            <p className="text-xs text-slate-300">
+              Pozwala chwilowo odblokować <strong>wszystkie</strong> motywy, gradienty, własny HEX i
+              efekty poziomu bez zmieniania XP w bazie. Wyłącz, aby zobaczyć widok zwykłego użytkownika.
+            </p>
+          </div>
+        </div>
+        <Button
+          variant={adminUnlockAll ? 'emerald' : 'outline'}
+          size="sm"
+          onClick={() => setAdminUnlockAll(!adminUnlockAll)}
+        >
+          <Sparkles className="h-4 w-4" />
+          {adminUnlockAll ? 'Bonusy odblokowane (Wyłącz)' : 'Odblokuj wszystko do testów'}
+        </Button>
+      </Card>
+
       {(orphanedTasks.length > 0 || orphanedMembers.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-500/45 bg-amber-950/20 p-4 text-sm text-amber-100">
           <div className="space-y-1">

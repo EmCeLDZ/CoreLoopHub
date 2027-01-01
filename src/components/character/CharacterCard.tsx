@@ -249,6 +249,14 @@ export function CharacterCard({
               }}
             />
           </div>
+          {xpInfo.progressPct < 100 && xpInfo.nextUnlock && !compact && (
+            <div className="flex items-center justify-between pt-0.5 font-mono text-[9px] text-slate-400">
+              <span>Następna nagroda:</span>
+              <span style={{ color: tierMeta.glowHex }}>
+                LVL {xpInfo.nextUnlock.level} • {xpInfo.nextUnlock.label}
+              </span>
+            </div>
+          )}
           {!compact && xpInfo.badges.length > 0 && (
             <div className="flex flex-wrap gap-1 pt-1">
               {xpInfo.badges.slice(0, 4).map((b) => (
@@ -395,6 +403,33 @@ export function CharacterCard({
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {showRadar && !compact && (
+        <div className="relative space-y-2 rounded-xl border border-slate-800/80 bg-[#0b0e14]/70 p-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+            {STAT_LABELS.map(({ key, label }) => {
+              const val = profile.stats[key];
+              return (
+                <div key={key} className="space-y-0.5">
+                  <div className="flex justify-between font-mono text-[10px]">
+                    <span className="text-slate-400">{label}</span>
+                    <span className="font-bold text-white">{val}/10</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.min(100, val * 10)}%`,
+                        background: tierMeta ? tierMeta.gradient : 'var(--cl-accent)',
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

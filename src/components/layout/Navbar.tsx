@@ -22,6 +22,7 @@ import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { ThemeCustomizer } from '@/components/layout/ThemeCustomizer';
+import { NotificationCenter } from '@/components/layout/NotificationCenter';
 
 const NAV_LINKS = [
   { href: '/', label: 'Start', icon: Home },
@@ -109,6 +110,7 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2.5 xl:flex">
+          <NotificationCenter />
           <ThemeCustomizer />
           {loading ? (
             <div className="h-9 w-36 animate-pulse rounded-lg bg-slate-800" />
@@ -152,6 +154,7 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 xl:hidden">
+          <NotificationCenter />
           <ThemeCustomizer />
           <button
             type="button"

@@ -16,6 +16,7 @@ import {
 import {
   LEVEL_THRESHOLDS,
   LEVEL_TIER_META,
+  LEVEL_UNLOCKS,
   type AchievementCategory,
   type AchievementRarity,
   type UserXpSummary,
@@ -82,7 +83,7 @@ export function GamificationHubModal({
   rankPosition,
   totalUsers,
 }: GamificationHubModalProps) {
-  const [sectionTab, setSectionTab] = useState<'achievements' | 'levels' | 'rules'>('achievements');
+  const [sectionTab, setSectionTab] = useState<'achievements' | 'unlocks' | 'levels' | 'rules'>('achievements');
   const [filter, setFilter] = useState<'ALL' | 'UNLOCKED' | 'LOCKED' | AchievementCategory>('ALL');
 
   const tierMeta = LEVEL_TIER_META[xp.tier];
@@ -241,7 +242,8 @@ export function GamificationHubModal({
         <div className="flex flex-wrap gap-1.5 border-b border-slate-800 pb-3">
           {[
             { id: 'achievements' as const, label: `Osiągnięcia (${unlockedCount}/${totalCount})`, icon: Award },
-            { id: 'levels' as const, label: 'Drabinka Poziomów (1–20+)', icon: Crown },
+            { id: 'unlocks' as const, label: 'Bonusy & Odblokowania', icon: Sparkles },
+            { id: 'levels' as const, label: 'Drabinka (LVL 1–30+)', icon: Crown },
             { id: 'rules' as const, label: 'Jak zdobywać XP?', icon: Zap },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -337,6 +339,56 @@ export function GamificationHubModal({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {/* 1b. Bonusy i odblokowania za levele */}
+        {sectionTab === 'unlocks' && (
+          <div className="grid max-h-[400px] gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+            {LEVEL_UNLOCKS.map((perk) => {
+              const unlocked = xp.level >= perk.level;
+              const kindLabel =
+                perk.kind === 'theme'
+                  ? 'Motyw'
+                  : perk.kind === 'gradient'
+                  ? 'Gradient'
+                  : perk.kind === 'card'
+                  ? 'Karta Postaci'
+                  : 'Funkcja';
+              return (
+                <div
+                  key={perk.id}
+                  className={`rounded-xl border p-3.5 transition-all ${
+                    unlocked
+                      ? 'border-emerald-500/40 bg-emerald-950/15'
+                      : 'border-slate-800 bg-[#0b0e14]/75 opacity-75'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {unlocked ? (
+                        <Sparkles className="h-4 w-4 shrink-0 text-emerald-400" />
+                      ) : (
+                        <Lock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      )}
+                      <h4 className="text-xs font-bold text-white">{perk.label}</h4>
+                    </div>
+                    <Badge variant={unlocked ? 'emerald' : 'slate'} mono>
+                      LVL {perk.level}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-slate-300 leading-relaxed">
+                    {perk.description}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between font-mono text-[10px]">
+                    <span className="text-slate-400">Typ: {kindLabel}</span>
+                    <span className={unlocked ? 'text-emerald-300' : 'text-amber-300'}>
+                      {unlocked ? 'ODBLOKOWANE' : `Od poziomu ${perk.level}`}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 

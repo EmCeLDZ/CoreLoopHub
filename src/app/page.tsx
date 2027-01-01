@@ -80,7 +80,7 @@ const WORKFLOW_STEPS = [
 const HERO_HEADLINES = [
   'koniec z wiecznym prototypowaniem.',
   'od pomysłu do grywalnego buildu.',
-  'małe zadania, realne gry do portfolio.',
+  'małe zadania, realne gry.',
   'wspólny gamedev bez wypalenia.',
 ];
 
@@ -88,12 +88,21 @@ export default function HomePage() {
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
   const [headlineIdx, setHeadlineIdx] = useState(0);
+  const [headlinePhase, setHeadlinePhase] = useState<'in' | 'out'>('in');
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setHeadlineIdx((prev) => (prev + 1) % HERO_HEADLINES.length);
-    }, 4200);
-    return () => window.clearInterval(timer);
+    let swapTimer: number | undefined;
+    const interval = window.setInterval(() => {
+      setHeadlinePhase('out');
+      swapTimer = window.setTimeout(() => {
+        setHeadlineIdx((prev) => (prev + 1) % HERO_HEADLINES.length);
+        setHeadlinePhase('in');
+      }, 280);
+    }, 4400);
+    return () => {
+      window.clearInterval(interval);
+      if (swapTimer) window.clearTimeout(swapTimer);
+    };
   }, []);
   const {
     projects,
@@ -197,18 +206,22 @@ export default function HomePage() {
             </div>
 
             <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-[1.12]">
-              CoreLoop Project —{' '}
-              <span
-                key={headlineIdx}
-                className="animate-glitch-shake inline-block bg-clip-text text-transparent"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(90deg, var(--cl-accent), #e2e8f0 95%)',
-                }}
-              >
-                {HERO_HEADLINES[headlineIdx]}
-              </span>{' '}
-              Kończymy małe gry w krótkich cyklach.
+              <span className="block">CoreLoop Project —</span>
+              <span className="relative flex min-h-[2.45em] items-center sm:min-h-[2.25em]">
+                <span
+                  key={`${headlineIdx}-${headlinePhase}`}
+                  className={`inline-block bg-clip-text text-transparent ${
+                    headlinePhase === 'out' ? 'animate-glitch-out' : 'animate-glitch-in'
+                  }`}
+                  style={{
+                    backgroundImage:
+                      'var(--cl-accent-gradient, linear-gradient(90deg, var(--cl-accent), #e2e8f0 95%))',
+                  }}
+                >
+                  {HERO_HEADLINES[headlineIdx]}
+                </span>
+              </span>
+              <span className="block">Kończymy małe gry w krótkich cyklach.</span>
             </h1>
 
             <p className="text-base text-slate-300 sm:text-lg leading-relaxed">
