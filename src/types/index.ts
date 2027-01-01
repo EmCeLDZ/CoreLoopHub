@@ -304,6 +304,8 @@ export interface TaskItem {
   estimatedHours: string;
   status: TaskStatus;
   assigneeId: string | null;
+  allowMultipleAssignees?: boolean;
+  coAssigneeIds?: string[];
   claimedAt: string | null;
   lastUpdateAt: string | null;
   lastNote: string;

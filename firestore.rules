@@ -152,6 +152,15 @@ service cloud.firestore {
           && request.resource.data.comments is list
           && request.resource.data.comments.size() <= 60
           && request.resource.data.comments.size() == (resource.data.get('comments', []).size() + 1)
+        )
+        // Dołączenie / wypisanie się z zadania grupowego (allowMultipleAssignees == true)
+        || (
+          isSignedIn()
+          && isProjectMember(resource.data.projectId)
+          && resource.data.get('allowMultipleAssignees', false) == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coAssigneeIds'])
+          && request.resource.data.coAssigneeIds is list
+          && request.resource.data.coAssigneeIds.size() <= 30
         );
     }
 

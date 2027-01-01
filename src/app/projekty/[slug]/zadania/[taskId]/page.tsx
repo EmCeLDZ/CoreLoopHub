@@ -44,6 +44,7 @@ import {
 } from '@/lib/taskDependencies';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
+import { useToast } from '@/context/ToastContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -70,7 +71,8 @@ const PRIORITY_META: Record<
 export default function TaskDetailPage() {
   const params = useParams<{ slug: string; taskId: string }>();
   const router = useRouter();
-  const { user, profile, isAdmin, isPmOrAdmin, signInWithGoogle } = useAuth();
+  const { user, profile, isPmOrAdmin, signInWithGoogle } = useAuth();
+  const { showToast } = useToast();
   const {
     projects,
     projectMembers,
@@ -320,15 +322,36 @@ export default function TaskDetailPage() {
             <div className="flex items-center gap-2">
               <User className="h-3.5 w-3.5 text-sky-400" />
               <span className="font-mono text-slate-400">Wykonawca:</span>
-              {isAdmin ? (
+              {isPmOrAdmin ? (
                 <select
                   value={task.assigneeId || ''}
-                  onChange={(e) =>
-                    void editTask(task.id, {
-                      assigneeId: e.target.value || null,
+                  onChange={async (e) => {
+                    const nextUid = e.target.value || null;
+                    const prevName = task.assigneeId
+                      ? userMap.get(task.assigneeId)?.displayName || 'Wykonawca'
+                      : null;
+                    const nextName = nextUid
+                      ? userMap.get(nextUid)?.displayName || 'Wykonawca'
+                      : null;
+                    const ok = await editTask(task.id, {
+                      assigneeId: nextUid,
+                      claimedAt: nextUid ? new Date().toISOString() : null,
                       lastUpdateAt: new Date().toISOString(),
-                    })
-                  }
+                      lastNote: !nextUid && prevName
+                        ? `Zdjęto z zadania: ${prevName}`
+                        : nextName
+                        ? `Przypisano do: ${nextName}`
+                        : '',
+                    });
+                    if (ok) {
+                      showToast(
+                        nextName
+                          ? `Przypisano zadanie do: ${nextName}`
+                          : `Zdjęto przypisanie${prevName ? ` (${prevName})` : ''}`,
+                        'info'
+                      );
+                    }
+                  }}
                   className="rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 text-xs text-white"
                 >
                   <option value="">— Wolne (brak przypisania) —</option>

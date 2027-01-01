@@ -84,6 +84,43 @@ export function NotificationCenter() {
       const doneIds = new Set(cols.filter((c) => c.kind === 'done').map((c) => c.id));
       const taskHref = `/projekty/${proj.slug}/zadania/${task.id}`;
       const isMine = task.assigneeId === uid;
+      const isCoAssignee = Array.isArray(task.coAssigneeIds) && task.coAssigneeIds.includes(uid);
+
+      // 0. Przypisanie do zadania (główny wykonawca lub współwykonawca)
+      if (isMine && !doneIds.has(task.status)) {
+        list.push({
+          id: `assigned-${task.id}-${task.claimedAt ?? ''}`,
+          category: 'tasks',
+          title: 'Jesteś przypisany do zadania',
+          description: `${proj.title} • ${task.title}`,
+          timestamp: task.claimedAt || task.lastUpdateAt || task.createdAt,
+          href: taskHref,
+          severity: 'info',
+        });
+      } else if (isCoAssignee && !doneIds.has(task.status)) {
+        list.push({
+          id: `coassigned-${task.id}`,
+          category: 'tasks',
+          title: 'Współtworzysz zadanie grupowe',
+          description: `${proj.title} • ${task.title}`,
+          timestamp: task.lastUpdateAt || task.createdAt,
+          href: taskHref,
+          severity: 'info',
+        });
+      }
+
+      // 0b. Powiadomienie o zdjęciu z zadania (jeśli zapisano w notatce)
+      if (task.lastNote && task.lastNote.includes('Zdjęto z zadania:')) {
+        list.push({
+          id: `unassigned-${task.id}-${task.lastUpdateAt ?? ''}`,
+          category: 'tasks',
+          title: 'Zmieniono przypisanie zadania',
+          description: `${proj.title} • ${task.title} — ${task.lastNote}`,
+          timestamp: task.lastUpdateAt || task.createdAt,
+          href: taskHref,
+          severity: 'warning',
+        });
+      }
 
       // 1. Ostrzeżenia Anti-Blocker na moich zadaniach
       if (isMine && activeIds.has(task.status)) {

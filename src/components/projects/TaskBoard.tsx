@@ -114,6 +114,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     reportTaskWork,
     releaseTaskToPool,
     completeTaskItem,
+    moveTaskStatus,
     postTaskComment,
   } = useData();
 
@@ -225,6 +226,9 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
   const [sprint, setSprint] = useState('');
   const [prUrl, setPrUrl] = useState('');
   const [assigneeIdForm, setAssigneeIdForm] = useState('');
+  const [allowMultipleForm, setAllowMultipleForm] = useState(false);
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [dragOverColId, setDragOverColId] = useState<string | null>(null);
   const [blockedByForm, setBlockedByForm] = useState<string[]>([]);
   const [targetFilesInput, setTargetFilesInput] = useState('');
   const [initialColId, setInitialColId] = useState('todo');
@@ -362,6 +366,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     setSprint('');
     setPrUrl('');
     setAssigneeIdForm('');
+    setAllowMultipleForm(false);
     setBlockedByForm([]);
     setTargetFilesInput('');
     const defaultColId =
@@ -386,6 +391,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     setSprint(task.sprint || '');
     setPrUrl(task.prUrl || '');
     setAssigneeIdForm(task.assigneeId || '');
+    setAllowMultipleForm(Boolean(task.allowMultipleAssignees));
     setBlockedByForm(Array.isArray(task.blockedBy) ? task.blockedBy : []);
     setTargetFilesInput(Array.isArray(task.targetFiles) ? task.targetFiles.join('\n') : '');
     setInitialColId(task.status);
@@ -402,6 +408,16 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
       const cleanBlockedBy = blockedByForm.filter(
         (id) => id !== editingTaskId && !wouldCreateCycle(editingTaskId, id, projectTasks)
       );
+      const prevTask = projectTasks.find((t) => t.id === editingTaskId);
+      const nextAssignee = isPmOrAdmin ? assigneeIdForm || null : prevTask?.assigneeId ?? null;
+      const assigneeChanged = isPmOrAdmin && prevTask && (prevTask.assigneeId ?? null) !== nextAssignee;
+      const prevOwnerName = prevTask?.assigneeId
+        ? userMap.get(prevTask.assigneeId)?.displayName || 'Wykonawca'
+        : null;
+      const nextOwnerName = nextAssignee
+        ? userMap.get(nextAssignee)?.displayName || 'Wykonawca'
+        : null;
+
       const ok = await editTask(editingTaskId, {
         title: title.trim(),
         description: description.trim(),
@@ -413,11 +429,35 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
         cycle: cycle.trim(),
         sprint: sprint.trim(),
         prUrl: safePr ?? '',
+        allowMultipleAssignees: allowMultipleForm,
         blockedBy: cleanBlockedBy,
         targetFiles: parsedFiles,
-        ...(isAdmin ? { assigneeId: assigneeIdForm || null } : {}),
+        ...(isPmOrAdmin
+          ? {
+              assigneeId: nextAssignee,
+              ...(assigneeChanged
+                ? {
+                    claimedAt: nextAssignee ? new Date().toISOString() : null,
+                    lastUpdateAt: new Date().toISOString(),
+                    lastNote: !nextAssignee && prevOwnerName
+                      ? `Zdjęto z zadania: ${prevOwnerName}`
+                      : nextOwnerName
+                      ? `Przypisano do: ${nextOwnerName}`
+                      : '',
+                  }
+                : {}),
+            }
+          : {}),
       });
       if (ok) {
+        if (assigneeChanged) {
+          showToast(
+            nextOwnerName
+              ? `Przypisano zadanie do: ${nextOwnerName}`
+              : `Zdjęto przypisanie${prevOwnerName ? ` (${prevOwnerName})` : ''}`,
+            'info'
+          );
+        }
         setEditingTaskId(null);
         setNewTaskOpen(false);
       }
@@ -432,9 +472,11 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
       roleTag,
       estimatedHours: estimatedHours.trim() || '2–4h',
       status: initialColId || 'todo',
-      assigneeId: isAdmin && assigneeIdForm ? assigneeIdForm : null,
-      claimedAt: isAdmin && assigneeIdForm ? new Date().toISOString() : null,
-      lastUpdateAt: isAdmin && assigneeIdForm ? new Date().toISOString() : null,
+      assigneeId: isPmOrAdmin && assigneeIdForm ? assigneeIdForm : null,
+      allowMultipleAssignees: allowMultipleForm,
+      coAssigneeIds: [],
+      claimedAt: isPmOrAdmin && assigneeIdForm ? new Date().toISOString() : null,
+      lastUpdateAt: isPmOrAdmin && assigneeIdForm ? new Date().toISOString() : null,
       lastNote: '',
       ...(dueDate ? { dueDate: new Date(dueDate).toISOString() } : {}),
       priority,
@@ -890,7 +932,37 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
             return (
               <div
                 key={col.id}
-                className={`flex flex-col rounded-xl border border-slate-800 bg-[#0d121c] p-4 ${
+                onDragOver={(e) => {
+                  if (!draggedTaskId) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverColId !== col.id) setDragOverColId(col.id);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    if (dragOverColId === col.id) setDragOverColId(null);
+                  }
+                }}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  const taskId = e.dataTransfer.getData('text/plain') || draggedTaskId;
+                  setDragOverColId(null);
+                  setDraggedTaskId(null);
+                  if (!taskId) return;
+                  const draggedTask = projectTasks.find((t) => t.id === taskId);
+                  if (!draggedTask || draggedTask.status === col.id) return;
+                  await moveTaskStatus(
+                    draggedTask.id,
+                    col.id,
+                    undefined,
+                    col.kind === 'in_progress'
+                  );
+                }}
+                className={`flex flex-col rounded-xl border p-4 transition-all duration-200 ${
+                  dragOverColId === col.id
+                    ? 'scale-[1.01] border-[var(--cl-accent)] bg-[rgb(var(--cl-accent-rgb)/0.08)] ring-2 ring-[rgb(var(--cl-accent-rgb)/0.45)]'
+                    : 'border-slate-800 bg-[#0d121c]'
+                } ${
                   !expandedWidth && columns.length > 3 ? 'min-w-[300px] flex-1' : 'min-w-0'
                 }`}
               >
@@ -940,11 +1012,35 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                         userMap
                       );
 
+                      const canDrag = isOwner || isPmOrAdmin;
+                      const isDragging = draggedTaskId === task.id;
+                      const coAssigneeIds = Array.isArray(task.coAssigneeIds)
+                        ? task.coAssigneeIds
+                        : [];
+                      const isCoAssignee = Boolean(user && coAssigneeIds.includes(user.uid));
+
                       return (
                         <Card
                           key={task.id}
+                          draggable={canDrag}
+                          onDragStart={(e) => {
+                            if (!canDrag) return;
+                            setDraggedTaskId(task.id);
+                            e.dataTransfer.setData('text/plain', task.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                          }}
+                          onDragEnd={() => {
+                            setDraggedTaskId(null);
+                            setDragOverColId(null);
+                          }}
                           onClick={() => setSelectedTaskId(task.id)}
-                          className={`cursor-pointer space-y-3 p-4 transition-colors hover:border-slate-500/70 ${
+                          className={`cursor-pointer space-y-3 p-4 transition-all duration-200 hover:border-slate-500/70 ${
+                            isDragging
+                              ? 'scale-[0.97] rotate-1 border-[var(--cl-accent)] opacity-50 ring-2 ring-[rgb(var(--cl-accent-rgb)/0.4)]'
+                              : ''
+                          } ${
+                            canDrag ? 'active:cursor-grabbing' : ''
+                          } ${
                             blocker.level === 'blocked_72h'
                               ? 'border-red-500/60 bg-red-950/15'
                               : blocker.level === 'warning_48h'
@@ -1133,24 +1229,49 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                             </div>
                           )}
 
-                          {assignee && (
-                            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] px-2.5 py-2 text-xs">
-                              <div className="flex min-w-0 items-center gap-2">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={assignee.avatarUrl}
-                                  alt={assignee.displayName}
-                                  className="h-6 w-6 rounded object-cover"
-                                />
-                                <span className="truncate font-medium text-slate-200">
-                                  {assignee.displayName}
-                                </span>
-                              </div>
-                              <span className="font-mono text-[10px] text-slate-500">
-                                {formatRelativeHoursPL(
-                                  task.lastUpdateAt || task.claimedAt
-                                )}
-                              </span>
+                          {(assignee || coAssigneeIds.length > 0 || task.allowMultipleAssignees) && (
+                            <div className="space-y-1.5">
+                              {assignee && (
+                                <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] px-2.5 py-2 text-xs">
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={assignee.avatarUrl}
+                                      alt={assignee.displayName}
+                                      className="h-6 w-6 rounded object-cover"
+                                    />
+                                    <span className="truncate font-medium text-slate-200">
+                                      {assignee.displayName}
+                                    </span>
+                                  </div>
+                                  <span className="font-mono text-[10px] text-slate-500">
+                                    {formatRelativeHoursPL(
+                                      task.lastUpdateAt || task.claimedAt
+                                    )}
+                                  </span>
+                                </div>
+                              )}
+                              {task.allowMultipleAssignees && (
+                                <div className="flex flex-wrap items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-1 text-[10px] text-purple-200">
+                                  <span className="font-mono font-bold">
+                                    Grupowe ({(assignee ? 1 : 0) + coAssigneeIds.length})
+                                  </span>
+                                  {coAssigneeIds.slice(0, 4).map((uid) => {
+                                    const p = userMap.get(uid);
+                                    return (
+                                      <span
+                                        key={uid}
+                                        className="rounded bg-black/30 px-1.5 py-0.5 text-slate-200"
+                                      >
+                                        {p?.displayName ?? 'Twórca'}
+                                      </span>
+                                    );
+                                  })}
+                                  {coAssigneeIds.length > 4 && (
+                                    <span>+{coAssigneeIds.length - 4}</span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           )}
 
@@ -1209,6 +1330,32 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                                 )}
                               </>
                             )}
+
+                            {task.allowMultipleAssignees &&
+                              user &&
+                              !isOwner &&
+                              (isProjectMember || isPmOrAdmin) &&
+                              !doneColumnIds.has(task.status) && (
+                                <Button
+                                  variant={isCoAssignee ? 'ghost' : 'outline'}
+                                  size="sm"
+                                  className="w-full"
+                                  onClick={() => {
+                                    const next = isCoAssignee
+                                      ? coAssigneeIds.filter((id) => id !== user.uid)
+                                      : [...coAssigneeIds, user.uid];
+                                    void editTask(task.id, { coAssigneeIds: next });
+                                    showToast(
+                                      isCoAssignee
+                                        ? 'Wypisano z zadania grupowego'
+                                        : 'Dopisałeś się do zadania grupowego!',
+                                      'info'
+                                    );
+                                  }}
+                                >
+                                  {isCoAssignee ? 'Wypisz się ze wsparcia' : '+ Dopisz się do zadania'}
+                                </Button>
+                              )}
 
                             {isActiveCol && (
                               <>
@@ -1564,10 +1711,10 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                 className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-3 py-2 text-xs text-white"
               />
             </div>
-            {isAdmin && (
+            {isPmOrAdmin && (
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">
-                  Wykonawca (Admin — zmiana ownera)
+                  Wykonawca (PM / Admin — zmiana ownera)
                 </label>
                 <select
                   value={assigneeIdForm}
@@ -1584,6 +1731,18 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
               </div>
             )}
           </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs text-purple-100">
+            <input
+              type="checkbox"
+              checked={allowMultipleForm}
+              onChange={(e) => setAllowMultipleForm(e.target.checked)}
+              className="h-4 w-4 rounded accent-purple-400"
+            />
+            <span>
+              <strong>Zadanie grupowe</strong> — pozwól wielu osobom dopisywać się do tego zadania (np. propsy, assety, dźwięki).
+            </span>
+          </label>
 
           {/* Pliki robocze / Soft lock & Zależności (drzewko) */}
           <div className="grid gap-3 sm:grid-cols-2">

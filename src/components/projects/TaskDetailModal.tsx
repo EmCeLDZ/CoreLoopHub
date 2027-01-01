@@ -47,6 +47,7 @@ import {
 } from '@/lib/taskDependencies';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
+import { useToast } from '@/context/ToastContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -82,8 +83,9 @@ export function TaskDetailModal({
   onSelectTask,
   onClose,
 }: TaskDetailModalProps) {
-  const { user, profile, isAdmin, isPmOrAdmin } = useAuth();
+  const { user, profile, isPmOrAdmin } = useAuth();
   const { users, postTaskComment, moveTaskStatus, editTask } = useData();
+  const { showToast } = useToast();
 
   const [commentText, setCommentText] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
@@ -98,6 +100,7 @@ export function TaskDetailModal({
   const [editSprint, setEditSprint] = useState('');
   const [editPrUrl, setEditPrUrl] = useState('');
   const [editAssigneeId, setEditAssigneeId] = useState('');
+  const [editAllowMultiple, setEditAllowMultiple] = useState(false);
   const [editTargetFiles, setEditTargetFiles] = useState('');
   const [editBlockedBy, setEditBlockedBy] = useState<string[]>([]);
 
@@ -113,6 +116,7 @@ export function TaskDetailModal({
       setEditSprint(task.sprint || '');
       setEditPrUrl(task.prUrl || '');
       setEditAssigneeId(task.assigneeId || '');
+      setEditAllowMultiple(Boolean(task.allowMultipleAssignees));
       setEditTargetFiles(Array.isArray(task.targetFiles) ? task.targetFiles.join('\n') : '');
       setEditBlockedBy(Array.isArray(task.blockedBy) ? task.blockedBy : []);
       setCommentText('');
@@ -161,6 +165,15 @@ export function TaskDetailModal({
     e.preventDefault();
     if (!editTitle.trim()) return;
     const safePr = sanitizeSafeUrl(editPrUrl) ?? '';
+    const nextAssignee = isPmOrAdmin ? editAssigneeId || null : task.assigneeId ?? null;
+    const assigneeChanged = isPmOrAdmin && (task.assigneeId ?? null) !== nextAssignee;
+    const prevOwnerName = task.assigneeId
+      ? userMap.get(task.assigneeId)?.displayName || 'Wykonawca'
+      : null;
+    const nextOwnerName = nextAssignee
+      ? userMap.get(nextAssignee)?.displayName || 'Wykonawca'
+      : null;
+
     const ok = await editTask(task.id, {
       title: editTitle.trim(),
       description: editDesc.trim(),
@@ -170,13 +183,39 @@ export function TaskDetailModal({
       cycle: editCycle.trim(),
       sprint: editSprint.trim(),
       prUrl: safePr,
+      allowMultipleAssignees: editAllowMultiple,
       targetFiles: parseTargetFilesInput(editTargetFiles),
       blockedBy: editBlockedBy.filter(
         (id) => id !== task.id && !wouldCreateCycle(task.id, id, projectTasks)
       ),
-      ...(isAdmin ? { assigneeId: editAssigneeId || null } : {}),
+      ...(isPmOrAdmin
+        ? {
+            assigneeId: nextAssignee,
+            ...(assigneeChanged
+              ? {
+                  claimedAt: nextAssignee ? new Date().toISOString() : null,
+                  lastUpdateAt: new Date().toISOString(),
+                  lastNote: !nextAssignee && prevOwnerName
+                    ? `Zdjęto z zadania: ${prevOwnerName}`
+                    : nextOwnerName
+                    ? `Przypisano do: ${nextOwnerName}`
+                    : '',
+                }
+              : {}),
+          }
+        : {}),
     });
-    if (ok) setEditing(false);
+    if (ok) {
+      if (assigneeChanged) {
+        showToast(
+          nextOwnerName
+            ? `Przypisano zadanie do: ${nextOwnerName}`
+            : `Zdjęto przypisanie${prevOwnerName ? ` (${prevOwnerName})` : ''}`,
+          'info'
+        );
+      }
+      setEditing(false);
+    }
   };
 
   return (
@@ -313,10 +352,10 @@ export function TaskDetailModal({
                 />
               </div>
             </div>
-            {isAdmin && (
+            {isPmOrAdmin && (
               <div>
                 <label className="mb-1 block text-[11px] text-slate-400">
-                  Wykonawca (Admin — zmiana ownera)
+                  Wykonawca (PM / Admin — zmiana ownera)
                 </label>
                 <select
                   value={editAssigneeId}
@@ -332,6 +371,15 @@ export function TaskDetailModal({
                 </select>
               </div>
             )}
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1.5 text-xs text-purple-100">
+              <input
+                type="checkbox"
+                checked={editAllowMultiple}
+                onChange={(e) => setEditAllowMultiple(e.target.checked)}
+                className="h-4 w-4 rounded accent-purple-400"
+              />
+              <span>Zadanie grupowe (wiele osób może się dopisywać)</span>
+            </label>
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-[11px] text-slate-400">Termin</label>

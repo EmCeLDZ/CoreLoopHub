@@ -351,7 +351,8 @@ export function calculateUserXp(
     if (Array.isArray(t.comments)) {
       commentsWrittenCount += t.comments.filter((c) => c.authorId === uid).length;
     }
-    if (t.assigneeId !== uid) continue;
+    const isCoAssignee = Array.isArray(t.coAssigneeIds) && t.coAssigneeIds.includes(uid);
+    if (t.assigneeId !== uid && !isCoAssignee) continue;
     if (Array.isArray(t.targetFiles) && t.targetFiles.length > 0) {
       filesDocumentedCount += 1;
     }
