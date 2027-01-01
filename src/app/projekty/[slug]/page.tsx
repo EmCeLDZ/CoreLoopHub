@@ -32,6 +32,7 @@ import {
 } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
+import { sanitizeSafeUrl } from '@/lib/utils';
 import { useToast } from '@/context/ToastContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -55,6 +56,7 @@ export default function ProjectDetailsPage() {
     projects,
     projectMembers,
     tasks,
+    assets,
     users,
     loading,
     editProject,
@@ -143,6 +145,18 @@ export default function ProjectDetailsPage() {
   };
 
   const projectTaskCount = tasks.filter((t) => t.projectId === project.id).length;
+  const latestBuildAsset = assets
+    .filter(
+      (a) =>
+        a.projectId === project.id &&
+        a.folderId === '06_Buildy_Playtesty' &&
+        a.status !== 'Archiwum' &&
+        Boolean(sanitizeSafeUrl(a.fileUrl))
+    )
+    .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt))[0];
+  const smartBuildUrl = latestBuildAsset
+    ? sanitizeSafeUrl(latestBuildAsset.fileUrl)
+    : sanitizeSafeUrl(project.links.buildUrl);
   const filteredMembers = memberSearch.trim()
     ? members.filter((m) => {
         const person = userMap.get(m.userId);
@@ -716,17 +730,38 @@ export default function ProjectDetailsPage() {
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Button>
                 </Link>
-                <a
-                  href={project.links.buildUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Button variant="secondary" size="sm">
-                    Weekly Build
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Button>
-                </a>
+                {smartBuildUrl ? (
+                  <a
+                    href={smartBuildUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={
+                      latestBuildAsset
+                        ? `Najnowszy build z Banku Assetów: ${latestBuildAsset.name} (${latestBuildAsset.version})`
+                        : 'Zewnętrzny link do buildu'
+                    }
+                  >
+                    <Button variant={latestBuildAsset ? 'emerald' : 'secondary'} size="sm">
+                      {latestBuildAsset
+                        ? `Weekly Build (${latestBuildAsset.version})`
+                        : 'Weekly Build'}
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Button>
+                  </a>
+                ) : (
+                  <Link href={`/assety?projekt=${project.id}`}>
+                    <Button variant="secondary" size="sm">
+                      Dodaj Weekly Build
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                )}
               </div>
+              {latestBuildAsset && (
+                <p className="font-mono text-[10px] text-emerald-300/90">
+                  Z Banku Assetów (06 • Buildy / Playtesty): {latestBuildAsset.name}
+                </p>
+              )}
             </div>
           </div>
         </Card>
