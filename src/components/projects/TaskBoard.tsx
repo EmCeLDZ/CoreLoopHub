@@ -71,6 +71,7 @@ import {
   parseTargetFilesInput,
   wouldCreateCycle,
 } from '@/lib/taskDependencies';
+import { TaskDependencyPicker } from '@/components/projects/TaskDependencyPicker';
 import { TaskDependencyTree } from '@/components/projects/TaskDependencyTree';
 import { TaskDetailModal } from '@/components/projects/TaskDetailModal';
 
@@ -284,7 +285,13 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
     setAssigneeIdForm('');
     setBlockedByForm([]);
     setTargetFilesInput('');
-    setInitialColId(columns[0]?.id || 'todo');
+    const defaultColId =
+      columns.find((c) => c.isDefault)?.id ??
+      columns.find((c) => c.id === 'todo')?.id ??
+      columns.find((c) => c.kind === 'todo')?.id ??
+      columns[0]?.id ??
+      'todo';
+    setInitialColId(defaultColId);
     setNewTaskOpen(true);
   };
 
@@ -1525,53 +1532,15 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                 <GitBranch className="h-3.5 w-3.5 text-purple-400" />
                 Zależy od zadań (najpierw muszą być Gotowe)
               </label>
-              <div className="max-h-28 space-y-1 overflow-y-auto rounded-lg border border-slate-700 bg-[#0b0e14] p-2">
-                {projectTasks.filter(
-                  (t) =>
-                    t.id !== editingTaskId &&
-                    (!editingTaskId || !wouldCreateCycle(editingTaskId, t.id, projectTasks))
-                ).length === 0 ? (
-                  <p className="py-2 text-center text-[11px] text-slate-500">
-                    Brak innych zadań do powiązania.
-                  </p>
-                ) : (
-                  projectTasks
-                    .filter(
-                      (t) =>
-                        t.id !== editingTaskId &&
-                        (!editingTaskId || !wouldCreateCycle(editingTaskId, t.id, projectTasks))
-                    )
-                    .map((t) => {
-                      const checked = blockedByForm.includes(t.id);
-                      const isDone = doneColumnIds.has(t.status);
-                      return (
-                        <label
-                          key={t.id}
-                          className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-[11px] text-slate-200 hover:bg-slate-800/70"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setBlockedByForm((prev) => [...prev, t.id]);
-                              } else {
-                                setBlockedByForm((prev) => prev.filter((id) => id !== t.id));
-                              }
-                            }}
-                            className="rounded border-slate-600 bg-[#111622]"
-                          />
-                          <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                          {isDone && (
-                            <span className="shrink-0 font-mono text-[9px] text-emerald-400">
-                              GOTOWE
-                            </span>
-                          )}
-                        </label>
-                      );
-                    })
-                )}
-              </div>
+              <TaskDependencyPicker
+                currentTaskId={editingTaskId}
+                projectTasks={projectTasks}
+                columns={columns}
+                doneColumnIds={doneColumnIds}
+                selectedIds={blockedByForm}
+                onChange={setBlockedByForm}
+                maxHeightClass="max-h-36"
+              />
             </div>
           </div>
 

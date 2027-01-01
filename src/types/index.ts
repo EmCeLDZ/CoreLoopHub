@@ -210,6 +210,7 @@ export interface BoardColumn {
   title: string;
   color: BoardColumnColor;
   kind: BoardColumnKind;
+  isDefault?: boolean;
 }
 
 export const DEFAULT_BOARD_COLUMNS: BoardColumn[] = [

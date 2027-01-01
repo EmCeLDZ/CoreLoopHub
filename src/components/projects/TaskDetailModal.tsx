@@ -27,6 +27,7 @@ import {
   type TaskPriority,
   type UserProfile,
 } from '@/types';
+import { TaskDependencyPicker } from '@/components/projects/TaskDependencyPicker';
 import { MarkdownEditor, MarkdownView } from '@/components/ui/MarkdownEditor';
 import {
   formatDateTimePL,
@@ -382,27 +383,15 @@ export function TaskDetailModal({
                   <GitBranch className="h-3 w-3 text-purple-400" />
                   Zależy od zadań
                 </label>
-                <div className="max-h-24 space-y-1 overflow-y-auto rounded-lg border border-slate-700 bg-[#111622] p-2">
-                  {projectTasks
-                    .filter((t) => t.id !== task.id && !wouldCreateCycle(task.id, t.id, projectTasks))
-                    .map((t) => (
-                      <label
-                        key={t.id}
-                        className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[11px] text-slate-200 hover:bg-slate-800/70"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={editBlockedBy.includes(t.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) setEditBlockedBy((p) => [...p, t.id]);
-                            else setEditBlockedBy((p) => p.filter((id) => id !== t.id));
-                          }}
-                          className="rounded border-slate-600 bg-[#0b0e14]"
-                        />
-                        <span className="truncate">{t.title}</span>
-                      </label>
-                    ))}
-                </div>
+                <TaskDependencyPicker
+                  currentTaskId={task.id}
+                  projectTasks={projectTasks}
+                  columns={columns}
+                  doneColumnIds={doneColumnIds}
+                  selectedIds={editBlockedBy}
+                  onChange={setEditBlockedBy}
+                  maxHeightClass="max-h-36"
+                />
               </div>
             </div>
             <div className="flex justify-end">

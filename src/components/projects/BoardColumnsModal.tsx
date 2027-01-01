@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Save, Star, Trash2 } from 'lucide-react';
 import type { BoardColumn, BoardColumnColor, BoardColumnKind, Project } from '@/types';
 import { getProjectColumns, slugify } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
@@ -81,13 +81,25 @@ export function BoardColumnsModal({
     if (ok) onClose();
   };
 
+  const effectiveDefaultId =
+    columns.find((c) => c.isDefault)?.id ??
+    columns.find((c) => c.id === 'todo')?.id ??
+    columns.find((c) => c.kind === 'todo')?.id ??
+    columns[0]?.id;
+
+  const setDefaultColumn = (colId: string) => {
+    setColumns((prev) =>
+      prev.map((c) => ({ ...c, isDefault: c.id === colId }))
+    );
+  };
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title="Kolumny tablicy statusów"
-      subtitle={`Dostosuj etapy pracy wyłącznie dla projektu „${project.title}” (np. Do przeglądu / QA, Integracja).`}
-      maxWidth="xl"
+      subtitle={`Dostosuj etapy pracy wyłącznie dla projektu „${project.title}”. Gwiazdka oznacza domyślną kolumnę dla nowych zadań.`}
+      maxWidth="2xl"
     >
       <div className="space-y-5">
         <div className="space-y-2.5">
@@ -171,6 +183,21 @@ export function BoardColumnsModal({
                     </option>
                   ))}
                 </select>
+
+                <Button
+                  type="button"
+                  variant={col.id === effectiveDefaultId ? 'primary' : 'outline'}
+                  size="sm"
+                  onClick={() => setDefaultColumn(col.id)}
+                  title="Ustaw jako domyślną kolumnę dla nowych zadań"
+                >
+                  <Star
+                    className={`h-3.5 w-3.5 ${
+                      col.id === effectiveDefaultId ? 'fill-current' : ''
+                    }`}
+                  />
+                  {col.id === effectiveDefaultId ? 'Domyślna' : 'Ustaw'}
+                </Button>
 
                 <Button
                   type="button"
