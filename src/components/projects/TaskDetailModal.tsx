@@ -28,7 +28,11 @@ import {
   type UserProfile,
 } from '@/types';
 import { TaskDependencyPicker } from '@/components/projects/TaskDependencyPicker';
-import { MarkdownEditor, MarkdownView } from '@/components/ui/MarkdownEditor';
+import {
+  MarkdownEditor,
+  MarkdownView,
+  toggleMarkdownCheckboxLine,
+} from '@/components/ui/MarkdownEditor';
 import {
   formatDateTimePL,
   getDueDateState,
@@ -402,7 +406,21 @@ export function TaskDetailModal({
           </form>
         ) : (
           <div className="space-y-3 rounded-xl border border-slate-800 bg-[#0b0e14] p-4">
-            <MarkdownView content={task.description} />
+            <MarkdownView
+              content={task.description}
+              onToggleCheckbox={
+                canMove
+                  ? (lineIdx, nextChecked) => {
+                      const nextDesc = toggleMarkdownCheckboxLine(
+                        task.description,
+                        lineIdx,
+                        nextChecked
+                      );
+                      void editTask(task.id, { description: nextDesc });
+                    }
+                  : undefined
+              }
+            />
             {task.lastNote && (
               <div
                 className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${

@@ -50,7 +50,11 @@ import { Card } from '@/components/ui/Card';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TaskDependencyPicker } from '@/components/projects/TaskDependencyPicker';
-import { MarkdownEditor, MarkdownView } from '@/components/ui/MarkdownEditor';
+import {
+  MarkdownEditor,
+  MarkdownView,
+  toggleMarkdownCheckboxLine,
+} from '@/components/ui/MarkdownEditor';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 const PRIORITY_META: Record<
@@ -635,7 +639,21 @@ export default function TaskDetailPage() {
           </form>
         ) : (
           <div className="space-y-4 rounded-xl border border-slate-800 bg-[#0b0e14] p-5">
-            <MarkdownView content={task.description} />
+            <MarkdownView
+              content={task.description}
+              onToggleCheckbox={
+                isOwner || isPmOrAdmin
+                  ? (lineIdx, nextChecked) => {
+                      const nextDesc = toggleMarkdownCheckboxLine(
+                        task.description,
+                        lineIdx,
+                        nextChecked
+                      );
+                      void editTask(task.id, { description: nextDesc });
+                    }
+                  : undefined
+              }
+            />
             {task.lastNote && (
               <div
                 className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${

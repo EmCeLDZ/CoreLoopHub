@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertOctagon,
@@ -127,6 +127,85 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
   const [onlyMine, setOnlyMine] = useState(false);
   const [onlyTodo, setOnlyTodo] = useState(false);
   const [onlyRisk, setOnlyRisk] = useState(false);
+  const [filtersLoaded, setFiltersLoaded] = useState(false);
+
+  const storageKey = `coreloop:taskboard:${project.id}`;
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<{
+          viewMode: 'kanban' | 'list' | 'tree';
+          expandedWidth: boolean;
+          roleFilter: string;
+          priorityFilter: 'ALL' | TaskPriority;
+          cycleFilter: string;
+          sprintFilter: string;
+          onlyMine: boolean;
+          onlyTodo: boolean;
+          onlyRisk: boolean;
+        }>;
+        if (saved.viewMode === 'kanban' || saved.viewMode === 'list' || saved.viewMode === 'tree') {
+          setViewMode(saved.viewMode);
+        }
+        if (typeof saved.expandedWidth === 'boolean') setExpandedWidth(saved.expandedWidth);
+        if (typeof saved.roleFilter === 'string') setRoleFilter(saved.roleFilter);
+        if (
+          saved.priorityFilter === 'ALL' ||
+          saved.priorityFilter === 'low' ||
+          saved.priorityFilter === 'normal' ||
+          saved.priorityFilter === 'high' ||
+          saved.priorityFilter === 'critical'
+        ) {
+          setPriorityFilter(saved.priorityFilter);
+        }
+        if (typeof saved.cycleFilter === 'string') setCycleFilter(saved.cycleFilter);
+        if (typeof saved.sprintFilter === 'string') setSprintFilter(saved.sprintFilter);
+        if (typeof saved.onlyMine === 'boolean') setOnlyMine(saved.onlyMine);
+        if (typeof saved.onlyTodo === 'boolean') setOnlyTodo(saved.onlyTodo);
+        if (typeof saved.onlyRisk === 'boolean') setOnlyRisk(saved.onlyRisk);
+      }
+    } catch {
+      // ignore localStorage errors
+    } finally {
+      setFiltersLoaded(true);
+    }
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!filtersLoaded) return;
+    try {
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          viewMode,
+          expandedWidth,
+          roleFilter,
+          priorityFilter,
+          cycleFilter,
+          sprintFilter,
+          onlyMine,
+          onlyTodo,
+          onlyRisk,
+        })
+      );
+    } catch {
+      // ignore localStorage errors
+    }
+  }, [
+    filtersLoaded,
+    storageKey,
+    viewMode,
+    expandedWidth,
+    roleFilter,
+    priorityFilter,
+    cycleFilter,
+    sprintFilter,
+    onlyMine,
+    onlyTodo,
+    onlyRisk,
+  ]);
 
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -864,7 +943,8 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                       return (
                         <Card
                           key={task.id}
-                          className={`space-y-3 p-4 ${
+                          onClick={() => setSelectedTaskId(task.id)}
+                          className={`cursor-pointer space-y-3 p-4 transition-colors hover:border-slate-500/70 ${
                             blocker.level === 'blocked_72h'
                               ? 'border-red-500/60 bg-red-950/15'
                               : blocker.level === 'warning_48h'
@@ -922,6 +1002,7 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                               href={`/projekty/${project.slug}/zadania/${task.id}`}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
                               title="Otwórz zadanie w nowej karcie"
                               className="mt-0.5 shrink-0 rounded p-1 text-slate-500 transition-colors hover:bg-slate-800 hover:text-sky-300"
                             >
@@ -1073,7 +1154,10 @@ export function TaskBoard({ project, isProjectMember }: TaskBoardProps) {
                             </div>
                           )}
 
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <div
+                            className="flex flex-wrap items-center gap-1.5 pt-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             {isTodoCol && (
                               <>
                                 {!user ? (

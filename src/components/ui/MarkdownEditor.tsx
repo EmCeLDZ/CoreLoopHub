@@ -7,6 +7,23 @@ import { sanitizeSafeUrl } from '@/lib/utils';
 interface MarkdownViewProps {
   content: string;
   className?: string;
+  onToggleCheckbox?: (lineIndex: number, nextChecked: boolean) => void;
+}
+
+export function toggleMarkdownCheckboxLine(
+  content: string,
+  lineIndex: number,
+  nextChecked: boolean
+): string {
+  const lines = content.split(/\r?\n/);
+  if (lineIndex < 0 || lineIndex >= lines.length) return content;
+  const line = lines[lineIndex];
+  if (!/^(\s*)-\s+\[( |x|X)\](\s+.*)?$/.test(line)) return content;
+  lines[lineIndex] = line.replace(
+    /^(\s*-\s+\[)( |x|X)(\])/,
+    `$1${nextChecked ? 'x' : ' '}$3`
+  );
+  return lines.join('\n');
 }
 
 function renderInline(text: string): React.ReactNode[] {
@@ -75,7 +92,11 @@ function renderInline(text: string): React.ReactNode[] {
   return parts;
 }
 
-export function MarkdownView({ content, className = '' }: MarkdownViewProps) {
+export function MarkdownView({
+  content,
+  className = '',
+  onToggleCheckbox,
+}: MarkdownViewProps) {
   if (!content.trim()) {
     return <p className="text-xs italic text-slate-500">Brak opisu.</p>;
   }
@@ -126,20 +147,33 @@ export function MarkdownView({ content, className = '' }: MarkdownViewProps) {
         </h2>
       );
     } else if (/^-\s+\[( |x|X)\]\s+/.test(line)) {
+      const lineIdx = i;
       const checked = /^-\s+\[(x|X)\]/.test(line);
       const label = line.replace(/^-\s+\[( |x|X)\]\s+/, '');
       elements.push(
-        <div key={`chk-${i}`} className="flex items-start gap-2 text-xs text-slate-200">
+        <label
+          key={`chk-${i}`}
+          className={`flex items-start gap-2 text-xs text-slate-200 ${
+            onToggleCheckbox ? 'cursor-pointer select-none hover:text-white' : ''
+          }`}
+        >
           <input
             type="checkbox"
             checked={checked}
-            readOnly
-            className="mt-0.5 h-3.5 w-3.5 rounded accent-emerald-400"
+            readOnly={!onToggleCheckbox}
+            onChange={
+              onToggleCheckbox
+                ? (e) => onToggleCheckbox(lineIdx, e.target.checked)
+                : undefined
+            }
+            className={`mt-0.5 h-3.5 w-3.5 shrink-0 rounded accent-emerald-400 ${
+              onToggleCheckbox ? 'cursor-pointer' : ''
+            }`}
           />
           <span className={checked ? 'line-through text-slate-400' : ''}>
             {renderInline(label)}
           </span>
-        </div>
+        </label>
       );
     } else if (/^[-*]\s+/.test(line)) {
       elements.push(
