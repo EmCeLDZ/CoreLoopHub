@@ -86,9 +86,18 @@ export function PitchArena() {
   );
 
   const rankedPitches = useMemo(() => {
+    const activeProjectSlugs = new Set(projects.map((p) => p.slug));
+    const activeProjectTitles = new Set(
+      projects.map((p) => p.title.trim().toLowerCase())
+    );
+    const isEffectivelyPromoted = (p: ProjectPitch) =>
+      p.status === 'promoted' ||
+      Boolean(p.promotedProjectSlug && activeProjectSlugs.has(p.promotedProjectSlug)) ||
+      activeProjectTitles.has(p.title.trim().toLowerCase());
+
     return projectPitches
       .filter((p) => {
-        if (!showPromoted && p.status === 'promoted') return false;
+        if (!showPromoted && isEffectivelyPromoted(p)) return false;
         if (engineFilter !== 'ALL' && p.engine !== engineFilter) return false;
         if (settingFilter !== 'ALL' && (p.setting || '') !== settingFilter) return false;
         if (search.trim()) {
@@ -108,10 +117,15 @@ export function PitchArena() {
         const myVote = user
           ? votes.some((v) => v.userId === user.uid)
           : false;
-        return { pitch, voteCount: votes.length, myVote };
+        return {
+          pitch,
+          voteCount: votes.length,
+          myVote,
+          effectivelyPromoted: isEffectivelyPromoted(pitch),
+        };
       })
       .sort((a, b) => b.voteCount - a.voteCount);
-  }, [projectPitches, pitchVotes, showPromoted, engineFilter, settingFilter, search, user]);
+  }, [projectPitches, pitchVotes, projects, showPromoted, engineFilter, settingFilter, search, user]);
 
   const handleOpenPitchModal = async () => {
     if (!user) {
@@ -260,10 +274,10 @@ export function PitchArena() {
         />
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
-          {rankedPitches.map(({ pitch, voteCount, myVote }, idx) => {
+          {rankedPitches.map(({ pitch, voteCount, myVote, effectivelyPromoted }, idx) => {
             const author = userMap.get(pitch.authorId);
             const isAuthor = Boolean(user && pitch.authorId === user.uid);
-            const isPromoted = pitch.status === 'promoted';
+            const isPromoted = effectivelyPromoted;
 
             return (
               <Card

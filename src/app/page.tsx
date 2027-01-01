@@ -96,15 +96,24 @@ export default function HomePage() {
   const activeMentorships = mentorships.filter((m) => m.status === 'active').length;
 
   const rankedVotingPitches = useMemo(() => {
+    const activeProjectSlugs = new Set(projects.map((p) => p.slug));
+    const activeProjectTitles = new Set(
+      projects.map((p) => p.title.trim().toLowerCase())
+    );
     return projectPitches
-      .filter((p) => p.status === 'voting')
+      .filter((p) => {
+        if (p.status !== 'voting') return false;
+        if (p.promotedProjectSlug && activeProjectSlugs.has(p.promotedProjectSlug)) return false;
+        if (activeProjectTitles.has(p.title.trim().toLowerCase())) return false;
+        return true;
+      })
       .map((pitch) => {
         const votes = pitchVotes.filter((v) => v.pitchId === pitch.id);
         const myVote = user ? votes.some((v) => v.userId === user.uid) : false;
         return { pitch, voteCount: votes.length, myVote };
       })
       .sort((a, b) => b.voteCount - a.voteCount);
-  }, [projectPitches, pitchVotes, user]);
+  }, [projectPitches, pitchVotes, projects, user]);
 
   const scrollCarousel = (dir: -1 | 1) => {
     pitchCarouselRef.current?.scrollBy({
