@@ -180,6 +180,19 @@ export function AssetVault() {
     return null;
   };
 
+  const getMediaKindFromMime = (
+    mimeType?: string
+  ): 'model3d' | 'model3d_fbx' | 'image' | 'audio' | 'video' | 'doc' | null => {
+    if (!mimeType) return null;
+    const mt = mimeType.toLowerCase();
+    if (mt.startsWith('image/')) return 'image';
+    if (mt.startsWith('audio/')) return 'audio';
+    if (mt.startsWith('video/')) return 'video';
+    if (mt === 'model/gltf-binary' || mt === 'model/gltf+json') return 'model3d';
+    if (mt === 'application/pdf' || mt.startsWith('text/')) return 'doc';
+    return null;
+  };
+
   const getAssetPreviewSource = (
     asset: AssetItem
   ): {
@@ -200,7 +213,13 @@ export function AssetVault() {
       }
     }
     if (asset.driveFileId) {
-      const kind = getMediaKindFromName(asset.name);
+      const kind =
+        getMediaKindFromName(asset.name) ||
+        getMediaKindFromMime(asset.mimeType) ||
+        (asset.folderId === '04_Audio_Muzyka' &&
+        !/\.(zip|rar|7z|uasset|umap|pdf|txt|md)$/i.test(asset.name)
+          ? 'audio'
+          : null);
       if (kind) {
         return {
           kind,
@@ -212,7 +231,10 @@ export function AssetVault() {
     }
     const safeUrl = sanitizeSafeUrl(asset.fileUrl);
     if (safeUrl) {
-      const extKind = getMediaKindFromName(safeUrl) || getMediaKindFromName(asset.name);
+      const extKind =
+        getMediaKindFromName(safeUrl) ||
+        getMediaKindFromName(asset.name) ||
+        getMediaKindFromMime(asset.mimeType);
       if (extKind && extKind !== 'doc' && !safeUrl.includes('drive.google.com/drive/folders')) {
         return { kind: extKind, src: safeUrl, label: asset.name };
       }

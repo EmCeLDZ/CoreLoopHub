@@ -1,11 +1,13 @@
 import React from 'react';
 import {
+  Award,
   Clock,
   ExternalLink,
   FolderKanban,
   GraduationCap,
   HeartHandshake,
   MessageSquare,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -19,7 +21,7 @@ import {
   type UserProfile,
 } from '@/types';
 import { cn, sanitizeSafeUrl } from '@/lib/utils';
-import type { UserXpSummary } from '@/lib/xpSystem';
+import { LEVEL_TIER_META, type UserXpSummary } from '@/lib/xpSystem';
 
 interface CharacterCardProps {
   profile: UserProfile;
@@ -104,6 +106,15 @@ export function CharacterCard({
       : '';
   const theme = primaryAccentKey ? ACCENT_STYLES[primaryAccentKey] : null;
   const membershipByProject = new Map(memberships.map((m) => [m.projectId, m]));
+  const tierMeta = xpInfo ? LEVEL_TIER_META[xpInfo.tier] : null;
+  const isHighTier =
+    xpInfo &&
+    (xpInfo.tier === 'gold' ||
+      xpInfo.tier === 'emerald' ||
+      xpInfo.tier === 'mythic' ||
+      xpInfo.tier === 'celestial');
+  const isMythicPlus =
+    xpInfo && (xpInfo.tier === 'mythic' || xpInfo.tier === 'celestial');
 
   return (
     <Card
@@ -111,21 +122,70 @@ export function CharacterCard({
       onClick={onClick}
       className={cn(
         'relative flex flex-col gap-4 overflow-hidden',
-        theme && theme.border,
+        tierMeta ? tierMeta.borderClass : theme && theme.border,
+        isMythicPlus && tierMeta && `ring-1 ${tierMeta.ringClass}`,
         onClick && 'cursor-pointer hover:bg-[#141b2a]'
       )}
+      style={
+        tierMeta && isHighTier
+          ? {
+              boxShadow: `0 12px 36px -16px ${tierMeta.glowHex}70, inset 0 1px 0 0 ${tierMeta.glowHex}35`,
+            }
+          : undefined
+      }
     >
-      {theme && (
-        <div className={cn('absolute inset-x-0 top-0 h-[3px]', theme.bar)} />
+      {/* Górny pasek energii zależny od poziomu */}
+      {(tierMeta || theme) && (
+        <div
+          className="absolute inset-x-0 top-0 h-[3px]"
+          style={tierMeta ? { background: tierMeta.gradient } : undefined}
+        />
       )}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={profile.avatarUrl}
-            alt={profile.displayName}
-            className="h-14 w-14 shrink-0 rounded-xl border border-slate-700 bg-slate-900 object-cover"
+
+      {/* Ambient aura + holograficzny połysk dla wyższych poziomów */}
+      {tierMeta && isHighTier && (
+        <>
+          <div
+            aria-hidden="true"
+            className="animate-aura-breathe pointer-events-none absolute -right-14 -top-14 h-36 w-36 rounded-full blur-3xl"
+            style={{ background: tierMeta.gradient }}
           />
+          <div
+            aria-hidden="true"
+            className="animate-holo-foil pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/15 to-transparent"
+          />
+        </>
+      )}
+
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="relative shrink-0">
+            {tierMeta && isHighTier && (
+              <div
+                aria-hidden="true"
+                className="animate-aura-breathe absolute -inset-1 rounded-2xl opacity-60 blur-sm"
+                style={{ background: tierMeta.gradient }}
+              />
+            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={profile.avatarUrl}
+              alt={profile.displayName}
+              className={cn(
+                'relative h-14 w-14 rounded-xl border-2 bg-slate-900 object-cover',
+                tierMeta ? tierMeta.borderClass : 'border-slate-700'
+              )}
+            />
+            {xpInfo && tierMeta && (
+              <span
+                className="absolute -bottom-1.5 -right-1.5 flex h-6 min-w-6 items-center justify-center rounded-md border border-white/20 px-1 font-mono text-[10px] font-black shadow-md"
+                style={{ background: tierMeta.gradient, color: '#0b0e14' }}
+                title={`Poziom ${xpInfo.level} • ${xpInfo.title} (${tierMeta.label})`}
+              >
+                L{xpInfo.level}
+              </span>
+            )}
+          </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="truncate text-base font-bold text-white">
@@ -153,35 +213,61 @@ export function CharacterCard({
               <Badge variant="slate" mono>
                 {profile.experienceLevel}
               </Badge>
-              {xpInfo && (
-                <Badge variant="sky" mono>
+              {xpInfo && tierMeta && (
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold',
+                    tierMeta.badgeClass
+                  )}
+                >
+                  {isHighTier && <Sparkles className="h-2.5 w-2.5" />}
                   LVL {xpInfo.level} • {xpInfo.title}
-                </Badge>
+                </span>
               )}
             </div>
           </div>
         </div>
       </div>
 
-      {xpInfo && (
-        <div className="space-y-1 rounded-xl border border-slate-800/80 bg-[#0b0e14]/70 px-3 py-2">
+      {xpInfo && tierMeta && (
+        <div className="relative space-y-1.5 rounded-xl border border-slate-800/80 bg-[#0b0e14]/75 px-3 py-2.5">
           <div className="flex items-center justify-between font-mono text-[10px] text-slate-400">
             <span>
-              LVL {xpInfo.level} ({xpInfo.totalXp} XP)
+              Ranga: <strong className="text-white">{tierMeta.label}</strong> ({xpInfo.totalXp} XP)
             </span>
-            <span style={{ color: 'var(--cl-accent)' }}>
+            <span style={{ color: tierMeta.glowHex }}>
               {xpInfo.progressPct}% do LVL {xpInfo.level + 1}
             </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+          <div className="h-2 overflow-hidden rounded-full bg-slate-800">
             <div
-              className="h-full rounded-full transition-all duration-300"
+              className="h-full rounded-full transition-all duration-500"
               style={{
                 width: `${xpInfo.progressPct}%`,
-                backgroundColor: 'var(--cl-accent)',
+                background: tierMeta.gradient,
+                boxShadow: `0 0 10px ${tierMeta.glowHex}`,
               }}
             />
           </div>
+          {!compact && xpInfo.badges.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1">
+              {xpInfo.badges.slice(0, 4).map((b) => (
+                <span
+                  key={b.id}
+                  title={b.description}
+                  className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-200"
+                >
+                  <Award className="h-2.5 w-2.5" />
+                  {b.label}
+                </span>
+              ))}
+              {xpInfo.badges.length > 4 && (
+                <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] text-slate-400">
+                  +{xpInfo.badges.length - 4}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
 

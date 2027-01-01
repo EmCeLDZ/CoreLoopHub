@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useMemo } from 'react';
-import { Award, CheckCircle2, Flame, FolderArchive, GraduationCap, Trophy } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Award, CheckCircle2, ChevronRight, Flame, FolderArchive, GraduationCap, Sparkles, Trophy } from 'lucide-react';
 import { useData } from '@/context/DataContext';
+import { LEVEL_TIER_META } from '@/lib/xpSystem';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { GamificationHubModal } from '@/components/centrum/GamificationHubModal';
 import type { UserProfile } from '@/types';
 
 interface XpProgressPanelProps {
@@ -17,52 +19,79 @@ export function XpProgressPanel({
   onInspectUser,
 }: XpProgressPanelProps) {
   const { users, getUserXp } = useData();
+  const [hubOpen, setHubOpen] = useState(false);
 
   const myXp = useMemo(
     () => getUserXp(currentProfile),
     [getUserXp, currentProfile]
   );
 
-  const leaderboard = useMemo(() => {
+  const allRanked = useMemo(() => {
     return users
       .map((u) => ({
         user: u,
         xp: getUserXp(u),
       }))
-      .sort((a, b) => b.xp.totalXp - a.xp.totalXp)
-      .slice(0, 5);
+      .sort((a, b) => b.xp.totalXp - a.xp.totalXp);
   }, [users, getUserXp]);
 
+  const leaderboard = useMemo(() => allRanked.slice(0, 5), [allRanked]);
+  const myRank = useMemo(() => {
+    if (!currentProfile) return undefined;
+    const idx = allRanked.findIndex((r) => r.user.uid === currentProfile.uid);
+    return idx >= 0 ? idx + 1 : undefined;
+  }, [allRanked, currentProfile]);
+
+  const tierMeta = LEVEL_TIER_META[myXp.tier];
+
   return (
+    <>
     <div className="grid gap-6 lg:grid-cols-12">
-      {/* Karta poziomu aktualnego użytkownika */}
-      <Card className="space-y-4 lg:col-span-7">
+      {/* Karta poziomu aktualnego użytkownika — klikalna (otwiera RPG Hub) */}
+      <Card
+        glow
+        onClick={() => setHubOpen(true)}
+        className={`cursor-pointer space-y-4 lg:col-span-7 ${tierMeta.borderClass}`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
             <div
-              className="flex h-10 w-10 items-center justify-center rounded-xl border font-mono text-sm font-extrabold"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 font-mono text-sm font-black shadow-md"
               style={{
-                borderColor: 'rgb(var(--cl-accent-rgb) / 0.45)',
-                backgroundColor: 'rgb(var(--cl-accent-rgb) / 0.14)',
-                color: 'var(--cl-accent)',
+                background: tierMeta.gradient,
+                color: '#0b0e14',
               }}
             >
               L{myXp.level}
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">
-                Poziom {myXp.level} • {myXp.title}
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-bold text-white">
+                  Poziom {myXp.level} • {myXp.title}
+                </h2>
+                <span
+                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${tierMeta.badgeClass}`}
+                >
+                  {tierMeta.label}
+                </span>
+              </div>
               <p className="font-mono text-xs text-slate-400">
                 {myXp.totalXp} XP łącznie • do następnego poziomu:{' '}
                 {Math.max(0, myXp.nextLevelTarget - myXp.totalXp)} XP
               </p>
             </div>
           </div>
-          <Badge variant="sky" mono>
-            <Flame className="h-3.5 w-3.5" />
-            {myXp.totalXp} XP
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="sky" mono>
+              <Flame className="h-3.5 w-3.5" />
+              {myXp.totalXp} XP
+            </Badge>
+            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-300">
+              <Sparkles className="h-3 w-3" />
+              Hub RPG
+              <ChevronRight className="h-3.5 w-3.5" />
+            </span>
+          </div>
         </div>
 
         <div className="space-y-1.5">
@@ -122,16 +151,24 @@ export function XpProgressPanel({
           </div>
         </div>
 
-        {myXp.badges.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {myXp.badges.map((b) => (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap gap-1.5">
+            {myXp.badges.slice(0, 5).map((b) => (
               <Badge key={b.id} variant="amber" mono title={b.description}>
                 <Award className="h-3 w-3" />
                 {b.label}
               </Badge>
             ))}
+            {myXp.badges.length > 5 && (
+              <Badge variant="slate" mono>
+                +{myXp.badges.length - 5} więcej
+              </Badge>
+            )}
           </div>
-        )}
+          <span className="font-mono text-[10px] text-slate-400">
+            Osiągnięcia: <strong className="text-white">{myXp.badges.length}/{myXp.allAchievements.length}</strong> • Kliknij po szczegóły
+          </span>
+        </div>
       </Card>
 
       {/* Top Twórców Ekipy */}
@@ -186,5 +223,15 @@ export function XpProgressPanel({
         )}
       </Card>
     </div>
+
+    <GamificationHubModal
+      open={hubOpen}
+      onClose={() => setHubOpen(false)}
+      profile={currentProfile}
+      xp={myXp}
+      rankPosition={myRank}
+      totalUsers={allRanked.length}
+    />
+    </>
   );
 }

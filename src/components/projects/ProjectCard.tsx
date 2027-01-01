@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   BookOpen,
@@ -41,6 +42,7 @@ export function ProjectCard({
   onLeaveClick,
   onMoveToPitch,
 }: ProjectCardProps) {
+  const router = useRouter();
   const [leavingConfirm, setLeavingConfirm] = useState(false);
   const [moveConfirmOpen, setMoveConfirmOpen] = useState(false);
 
@@ -63,7 +65,11 @@ export function ProjectCard({
   const filledRoles = new Set(projMembers.map((m) => m.roleInProject));
 
   return (
-    <Card glow className="flex flex-col justify-between gap-5 overflow-hidden">
+    <Card
+      glow
+      onClick={() => router.push(`/projekty/${project.slug}`)}
+      className="flex cursor-pointer flex-col justify-between gap-5 overflow-hidden"
+    >
       <div className="space-y-4">
         {project.gallery && project.gallery.length > 0 && (
           <Link
@@ -87,7 +93,10 @@ export function ProjectCard({
             {isAdmin && onMoveToPitch && (
               <button
                 type="button"
-                onClick={() => setMoveConfirmOpen(true)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMoveConfirmOpen(true);
+                }}
                 title="Przenieś ten projekt do Giełdy Pomysłów (głosowanie)"
                 className="inline-flex items-center gap-1 rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-300 transition-colors hover:bg-amber-500/20"
               >
@@ -179,7 +188,10 @@ export function ProjectCard({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Link href={`/projekty/${project.slug}`} className="flex-1">
             <Button variant="secondary" className="w-full">
               Tablica & Projekt

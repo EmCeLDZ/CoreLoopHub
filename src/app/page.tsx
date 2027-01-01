@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -77,9 +77,24 @@ const WORKFLOW_STEPS = [
   },
 ];
 
+const HERO_HEADLINES = [
+  'koniec z wiecznym prototypowaniem.',
+  'od pomysłu do grywalnego buildu.',
+  'małe zadania, realne gry do portfolio.',
+  'wspólny gamedev bez wypalenia.',
+];
+
 export default function HomePage() {
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
+  const [headlineIdx, setHeadlineIdx] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeadlineIdx((prev) => (prev + 1) % HERO_HEADLINES.length);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, []);
   const {
     projects,
     projectMembers,
@@ -184,13 +199,14 @@ export default function HomePage() {
             <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-[1.12]">
               CoreLoop Project —{' '}
               <span
-                className="bg-clip-text text-transparent"
+                key={headlineIdx}
+                className="animate-glitch-shake inline-block bg-clip-text text-transparent"
                 style={{
                   backgroundImage:
                     'linear-gradient(90deg, var(--cl-accent), #e2e8f0 95%)',
                 }}
               >
-                koniec z wiecznym prototypowaniem.
+                {HERO_HEADLINES[headlineIdx]}
               </span>{' '}
               Kończymy małe gry w krótkich cyklach.
             </h1>
@@ -459,7 +475,8 @@ export default function HomePage() {
                 <Card
                   key={pitch.id}
                   glow
-                  className="flex w-[310px] shrink-0 snap-start flex-col justify-between gap-4 overflow-hidden sm:w-[370px]"
+                  onClick={() => router.push(`/projekty?tab=pitches&pitch=${pitch.id}`)}
+                  className="flex w-[310px] shrink-0 cursor-pointer snap-start flex-col justify-between gap-4 overflow-hidden sm:w-[370px]"
                 >
                   <div className="space-y-3">
                     {pitch.gallery && pitch.gallery.length > 0 && (
@@ -493,7 +510,8 @@ export default function HomePage() {
 
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           if (!user) {
                             void signInWithGoogle();
                             return;
@@ -556,7 +574,8 @@ export default function HomePage() {
                       {pitch.genre}
                     </span>
                     <Link
-                      href="/projekty?tab=pitches"
+                      href={`/projekty?tab=pitches&pitch=${pitch.id}`}
+                      onClick={(e) => e.stopPropagation()}
                       className="inline-flex items-center gap-1 font-mono font-semibold hover:underline"
                       style={{ color: 'var(--cl-accent)' }}
                     >
@@ -595,8 +614,22 @@ export default function HomePage() {
           {projects.slice(0, 3).map((proj) => {
             const membersCount = projectMembers.filter((m) => m.projectId === proj.id).length;
             return (
-              <Card key={proj.id} glow className="flex flex-col justify-between gap-5">
+              <Card
+                key={proj.id}
+                glow
+                onClick={() => router.push(`/projekty/${proj.slug}`)}
+                className="flex cursor-pointer flex-col justify-between gap-5 overflow-hidden"
+              >
                 <div className="space-y-3">
+                  {proj.gallery && proj.gallery.length > 0 && (
+                    <div className="-mx-5 -mt-5 mb-1 overflow-hidden border-b border-slate-800 sm:-mx-6 sm:-mt-6">
+                      <AutoGalleryCover
+                        items={proj.gallery}
+                        alt={proj.title}
+                        className="h-44 w-full"
+                      />
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <Badge
                       variant={proj.status === 'Aktywny — Cykl #1' ? 'emerald' : 'sky'}
@@ -632,7 +665,10 @@ export default function HomePage() {
                     <ShieldCheck className="h-4 w-4 text-emerald-400" />
                     {membersCount} osób w składzie
                   </span>
-                  <Link href={`/projekty/${proj.slug}`}>
+                  <Link
+                    href={`/projekty/${proj.slug}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <Button variant="primary" size="sm">
                       Wejdź do projektu
                       <ArrowRight className="h-3.5 w-3.5" />

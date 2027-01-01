@@ -5,7 +5,18 @@ import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_STREAM_PREVIEW_BYTES = 60 * 1024 * 1024; // 60 MB limit podglądu przez proxy
+const MAX_STREAM_PREVIEW_BYTES = 120 * 1024 * 1024; // 120 MB limit podglądu przez proxy (w tym WAV 96kHz/24bit)
+
+function inferAudioMimeFromName(name: string): string | null {
+  const lower = name.toLowerCase();
+  if (lower.endsWith('.wav')) return 'audio/wav';
+  if (lower.endsWith('.mp3')) return 'audio/mpeg';
+  if (lower.endsWith('.ogg')) return 'audio/ogg';
+  if (lower.endsWith('.flac')) return 'audio/flac';
+  if (lower.endsWith('.m4a')) return 'audio/mp4';
+  if (lower.endsWith('.webma')) return 'audio/webm';
+  return null;
+}
 
 function isPreviewableMetadata(mimeType: string, name: string): boolean {
   const mt = mimeType.toLowerCase();
@@ -22,7 +33,7 @@ function isPreviewableMetadata(mimeType: string, name: string): boolean {
   }
   if (
     (mt === 'application/octet-stream' || mt === 'application/binary' || !mt) &&
-    /\.(glb|gltf|fbx|obj)$/.test(lowerName)
+    /\.(glb|gltf|fbx|obj|wav|mp3|ogg|flac|m4a|webma)$/.test(lowerName)
   ) {
     return true;
   }
@@ -109,7 +120,7 @@ export async function GET(
     const fileSize = Number(meta.size ?? 0);
     if (fileSize > MAX_STREAM_PREVIEW_BYTES) {
       return NextResponse.json(
-        { error: 'Plik jest zbyt duży na podgląd w przeglądarce (limit 60 MB). Otwórz na Dysku Google.' },
+        { error: 'Plik jest zbyt duży na podgląd w przeglądarce (limit 120 MB). Otwórz na Dysku Google.' },
         { status: 413 }
       );
     }
@@ -141,10 +152,19 @@ export async function GET(
     }
 
     const respHeaders = new Headers();
-    const contentType = driveRes.headers.get('content-type') || meta.mimeType;
+    const rawContentType = driveRes.headers.get('content-type') || meta.mimeType || '';
+    const inferredAudio = inferAudioMimeFromName(meta.name ?? '');
+    const contentType =
+      inferredAudio &&
+      (!rawContentType ||
+        rawContentType === 'application/octet-stream' ||
+        rawContentType === 'audio/x-wav' ||
+        rawContentType === 'audio/vnd.wave')
+        ? inferredAudio
+        : rawContentType;
     const contentLength = driveRes.headers.get('content-length');
     const contentRange = driveRes.headers.get('content-range');
-    const acceptRanges = driveRes.headers.get('accept-ranges');
+    const acceptRanges = driveRes.headers.get('accept-ranges') || 'bytes';
 
     if (contentType) respHeaders.set('Content-Type', contentType);
     if (contentLength) respHeaders.set('Content-Length', contentLength);

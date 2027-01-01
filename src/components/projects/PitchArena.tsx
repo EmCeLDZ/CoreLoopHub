@@ -39,6 +39,7 @@ export function PitchArena() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const openNewParam = searchParams.get('nowy') === '1';
+  const inspectPitchParam = searchParams.get('pitch');
   const { user, profile, isAdmin, isDemoMode, signInWithGoogle } = useAuth();
   const {
     users,
@@ -59,6 +60,12 @@ export function PitchArena() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPitch, setEditingPitch] = useState<ProjectPitch | null>(null);
   const [inspectedPitch, setInspectedPitch] = useState<ProjectPitch | null>(null);
+
+  useEffect(() => {
+    if (!inspectPitchParam) return;
+    const found = projectPitches.find((p) => p.id === inspectPitchParam);
+    if (found) setInspectedPitch(found);
+  }, [inspectPitchParam, projectPitches]);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     description: string;
@@ -283,7 +290,8 @@ export function PitchArena() {
               <Card
                 key={pitch.id}
                 glow
-                className={`flex flex-col justify-between gap-4 overflow-hidden ${
+                onClick={() => setInspectedPitch(pitch)}
+                className={`flex cursor-pointer flex-col justify-between gap-4 overflow-hidden ${
                   isPromoted
                     ? 'border-emerald-500/40 bg-emerald-950/10'
                     : idx === 0 && voteCount > 0
@@ -338,9 +346,10 @@ export function PitchArena() {
                       <button
                         type="button"
                         disabled={isPromoted || !user}
-                        onClick={() =>
-                          user && toggleVoteOnPitch(pitch.id, user.uid, myVote)
-                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (user) void toggleVoteOnPitch(pitch.id, user.uid, myVote);
+                        }}
                         className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
                           myVote
                             ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-md hover:bg-emerald-500/30'
@@ -435,7 +444,10 @@ export function PitchArena() {
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    className="flex flex-wrap items-center gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     {isPromoted &&
                       (pitch.promotedProjectSlug &&
                       projects.some((p) => p.slug === pitch.promotedProjectSlug) ? (

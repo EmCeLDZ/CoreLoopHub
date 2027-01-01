@@ -30,6 +30,7 @@ import { LiveRosterMatrix } from '@/components/centrum/LiveRosterMatrix';
 import { TeamsBoard } from '@/components/centrum/TeamsBoard';
 import { OnboardingChecklist } from '@/components/centrum/OnboardingChecklist';
 import { XpProgressPanel } from '@/components/centrum/XpProgressPanel';
+import { TaskDetailModal } from '@/components/projects/TaskDetailModal';
 
 type CentrumTab = 'cockpit' | 'teams' | 'mentoring' | 'roster';
 
@@ -54,10 +55,12 @@ function CentrumContent() {
     projects,
     projectMembers,
     tasks,
+    assets,
     mentorships,
     claimTaskItem,
     completeTaskItem,
   } = useData();
+  const [inspectedTaskId, setInspectedTaskId] = useState<string | null>(null);
 
   const currentUid = user?.uid || (isDemoMode ? 'demo-emce' : undefined);
   const currentProfile =
@@ -254,7 +257,8 @@ function CentrumContent() {
                     return (
                       <div
                         key={task.id}
-                        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
+                        onClick={() => setInspectedTaskId(task.id)}
+                        className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors hover:border-[var(--cl-accent)] ${
                           blocker.level === 'blocked_72h'
                             ? 'border-red-500/50 bg-red-950/15'
                             : blocker.level === 'warning_48h'
@@ -287,7 +291,7 @@ function CentrumContent() {
                           <p className="text-sm font-semibold text-white">{task.title}</p>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                           <Button
                             variant="emerald"
                             size="sm"
@@ -340,7 +344,8 @@ function CentrumContent() {
                     return (
                       <div
                         key={task.id}
-                        className="flex flex-col justify-between gap-3 rounded-xl border border-slate-800 bg-[#0b0e14] p-3.5"
+                        onClick={() => setInspectedTaskId(task.id)}
+                        className="flex cursor-pointer flex-col justify-between gap-3 rounded-xl border border-slate-800 bg-[#0b0e14] p-3.5 transition-all hover:border-[var(--cl-accent)] hover:bg-[#101624]"
                       >
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
@@ -357,10 +362,12 @@ function CentrumContent() {
                           </p>
                         </div>
 
+                        <div onClick={(e) => e.stopPropagation()}>
                         {user && isMember ? (
                           <Button
                             variant="primary"
                             size="sm"
+                            className="w-full"
                             onClick={() => claimTaskItem(task.id, user.uid)}
                           >
                             <Hand className="h-3.5 w-3.5" />
@@ -374,6 +381,7 @@ function CentrumContent() {
                             </Button>
                           </Link>
                         ) : null}
+                        </div>
                       </div>
                     );
                   })}
@@ -490,6 +498,26 @@ function CentrumContent() {
         }
         onClose={() => setInspectedUser(null)}
       />
+
+      {(() => {
+        const activeTask = inspectedTaskId
+          ? tasks.find((t) => t.id === inspectedTaskId) ?? null
+          : null;
+        const activeProj = activeTask ? projectMap.get(activeTask.projectId) : undefined;
+        if (!activeTask || !activeProj) return null;
+        return (
+          <TaskDetailModal
+            task={activeTask}
+            project={activeProj}
+            projectTasks={tasks.filter((t) => t.projectId === activeProj.id)}
+            columns={getProjectColumns(activeProj)}
+            assignee={activeTask.assigneeId ? userMap.get(activeTask.assigneeId) : undefined}
+            linkedAssets={assets.filter((a) => a.taskId === activeTask.id)}
+            onSelectTask={(id) => setInspectedTaskId(id)}
+            onClose={() => setInspectedTaskId(null)}
+          />
+        );
+      })()}
     </div>
   );
 }
