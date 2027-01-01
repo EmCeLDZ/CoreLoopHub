@@ -4,14 +4,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
   Clock,
   ExternalLink,
+  FileCode2,
   FolderArchive,
+  GitBranch,
   GitPullRequest,
   Hand,
+  Lock,
   MessageSquare,
   Pencil,
   RotateCcw,
@@ -32,6 +36,12 @@ import {
   getTaskBlockerState,
   sanitizeSafeUrl,
 } from '@/lib/utils';
+import {
+  getFileConflictsForTask,
+  getTaskDependencyState,
+  parseTargetFilesInput,
+  wouldCreateCycle,
+} from '@/lib/taskDependencies';
 import { useAuth } from '@/context/AuthContext';
 import { useData } from '@/context/DataContext';
 import { Badge } from '@/components/ui/Badge';
@@ -89,6 +99,8 @@ export default function TaskDetailPage() {
   const [editSprint, setEditSprint] = useState('');
   const [editPrUrl, setEditPrUrl] = useState('');
   const [editAssigneeId, setEditAssigneeId] = useState('');
+  const [editTargetFiles, setEditTargetFiles] = useState('');
+  const [editBlockedBy, setEditBlockedBy] = useState<string[]>([]);
 
   const [commentText, setCommentText] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
@@ -106,6 +118,8 @@ export default function TaskDetailPage() {
       setEditSprint(task.sprint || '');
       setEditPrUrl(task.prUrl || '');
       setEditAssigneeId(task.assigneeId || '');
+      setEditTargetFiles(Array.isArray(task.targetFiles) ? task.targetFiles.join('\n') : '');
+      setEditBlockedBy(Array.isArray(task.blockedBy) ? task.blockedBy : []);
     }
   }, [task]);
 
@@ -152,6 +166,9 @@ export default function TaskDetailPage() {
   const linkedAssets = assets.filter((a) => a.taskId === task.id);
   const comments = task.comments ?? [];
   const safePrUrl = sanitizeSafeUrl(task.prUrl);
+  const projectTasks = tasks.filter((t) => t.projectId === project.id);
+  const depState = getTaskDependencyState(task, projectTasks, doneColumnIds);
+  const fileConflicts = getFileConflictsForTask(task, projectTasks, doneColumnIds, userMap);
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -166,6 +183,10 @@ export default function TaskDetailPage() {
       cycle: editCycle.trim(),
       sprint: editSprint.trim(),
       prUrl: sanitizeSafeUrl(editPrUrl) ?? '',
+      targetFiles: parseTargetFilesInput(editTargetFiles),
+      blockedBy: editBlockedBy.filter(
+        (id) => id !== task.id && !wouldCreateCycle(task.id, id, projectTasks)
+      ),
       ...(isPmOrAdmin ? { assigneeId: editAssigneeId || null } : {}),
     });
     if (ok) setEditing(false);
@@ -326,10 +347,23 @@ export default function TaskDetailPage() {
                 Zaloguj się, aby przejąć
               </Button>
             ) : !task.assigneeId && (isProjectMember || isPmOrAdmin) ? (
-              <Button size="sm" variant="primary" onClick={() => void claimTaskItem(task.id, user.uid)}>
-                <Hand className="h-3.5 w-3.5" />
-                Biorę to zadanie
-              </Button>
+              depState.isLocked ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled
+                  className="cursor-not-allowed opacity-70"
+                  title={`Najpierw ukończ: ${depState.unresolvedBlockers.map((b) => b.title).join(', ')}`}
+                >
+                  <Lock className="h-3.5 w-3.5 text-amber-400" />
+                  Zablokowane ({depState.unresolvedBlockers.length})
+                </Button>
+              ) : (
+                <Button size="sm" variant="primary" onClick={() => void claimTaskItem(task.id, user.uid)}>
+                  <Hand className="h-3.5 w-3.5" />
+                  Biorę to zadanie
+                </Button>
+              )
             ) : null}
             {isOwner && !doneColumnIds.has(task.status) && (
               <>
@@ -349,6 +383,102 @@ export default function TaskDetailPage() {
             )}
           </div>
         </div>
+
+        {/* Zależności & Pliki robocze na stronie zadania */}
+        {(depState.blockers.length > 0 ||
+          depState.dependents.length > 0 ||
+          (task.targetFiles && task.targetFiles.length > 0)) && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(depState.blockers.length > 0 || depState.dependents.length > 0) && (
+              <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0b0e14] p-4 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-white">
+                  <GitBranch className="h-4 w-4 text-purple-400" />
+                  Zależności zadania
+                </div>
+                {depState.blockers.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="font-mono text-[10px] uppercase text-slate-400">
+                      Wymaga najpierw:
+                    </span>
+                    {depState.blockers.map((b) => {
+                      const done = doneColumnIds.has(b.status);
+                      return (
+                        <Link
+                          key={b.id}
+                          href={`/projekty/${project.slug}/zadania/${b.id}`}
+                          className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#111622] px-2.5 py-1.5 text-slate-200 hover:border-slate-600"
+                        >
+                          {done ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          ) : (
+                            <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                          )}
+                          <span className="truncate">{b.title}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+                {depState.dependents.length > 0 && (
+                  <div className="space-y-1 pt-1">
+                    <span className="font-mono text-[10px] uppercase text-slate-400">
+                      Odblokowuje:
+                    </span>
+                    {depState.dependents.map((d) => (
+                      <Link
+                        key={d.id}
+                        href={`/projekty/${project.slug}/zadania/${d.id}`}
+                        className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#111622] px-2.5 py-1.5 text-slate-300 hover:border-slate-600"
+                      >
+                        <GitBranch className="h-3.5 w-3.5 shrink-0 text-purple-400" />
+                        <span className="truncate">{d.title}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {task.targetFiles && task.targetFiles.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0b0e14] p-4 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-white">
+                  <FileCode2 className="h-4 w-4 text-amber-400" />
+                  Pliki / Blueprinty robocze
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {task.targetFiles.map((file) => {
+                    const hasConflict = fileConflicts.some(
+                      (c) => c.file.toLowerCase() === file.toLowerCase()
+                    );
+                    return (
+                      <span
+                        key={file}
+                        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] ${
+                          hasConflict
+                            ? 'border border-red-500/50 bg-red-500/15 text-red-200'
+                            : 'bg-slate-800 text-slate-200'
+                        }`}
+                      >
+                        {hasConflict && <AlertTriangle className="h-3 w-3 text-red-400" />}
+                        {file}
+                      </span>
+                    );
+                  })}
+                </div>
+                {fileConflicts.length > 0 && (
+                  <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-2.5 text-[11px] text-red-200">
+                    <strong>Uwaga: konflikt!</strong> Te pliki są teraz edytowane przez inną osobę:
+                    {fileConflicts.map((c) => (
+                      <div key={`${c.task.id}-${c.file}`} className="mt-0.5">
+                        • <code>{c.file}</code> — {c.assigneeName} ({c.task.title})
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Opis / Edycja Markdown */}
         {editing ? (
@@ -462,6 +592,48 @@ export default function TaskDetailPage() {
                   </select>
                 </div>
               )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <FileCode2 className="h-3.5 w-3.5 text-amber-400" />
+                  Pliki / Blueprinty (nie ruszać równolegle)
+                </label>
+                <textarea
+                  rows={3}
+                  value={editTargetFiles}
+                  onChange={(e) => setEditTargetFiles(e.target.value)}
+                  placeholder="BP_PlayerCharacter&#10;M_Door.uasset"
+                  className="w-full rounded-lg border border-slate-700 bg-[#111622] px-2.5 py-1.5 font-mono text-[11px] text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                  <GitBranch className="h-3.5 w-3.5 text-purple-400" />
+                  Zależy od zadań
+                </label>
+                <div className="max-h-24 space-y-1 overflow-y-auto rounded-lg border border-slate-700 bg-[#111622] p-2">
+                  {projectTasks
+                    .filter((t) => t.id !== task.id && !wouldCreateCycle(task.id, t.id, projectTasks))
+                    .map((t) => (
+                      <label
+                        key={t.id}
+                        className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-[11px] text-slate-200 hover:bg-slate-800/70"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={editBlockedBy.includes(t.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) setEditBlockedBy((p) => [...p, t.id]);
+                            else setEditBlockedBy((p) => p.filter((id) => id !== t.id));
+                          }}
+                          className="rounded border-slate-600 bg-[#0b0e14]"
+                        />
+                        <span className="truncate">{t.title}</span>
+                      </label>
+                    ))}
+                </div>
+              </div>
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>

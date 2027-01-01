@@ -311,6 +311,8 @@ export interface TaskItem {
   cycle?: string;
   sprint?: string;
   prUrl?: string;
+  blockedBy?: string[];
+  targetFiles?: string[];
   comments?: TaskComment[];
   createdBy: string;
   createdAt: string;

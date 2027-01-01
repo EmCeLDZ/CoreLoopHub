@@ -5,6 +5,8 @@ import Link from 'next/link';
 import {
   ArrowRight,
   BookOpen,
+  ExternalLink,
+  FolderKanban,
   Lightbulb,
   ListChecks,
   LogOut,
@@ -180,8 +182,19 @@ export function ProjectCard({
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/projekty/${project.slug}`} className="flex-1">
             <Button variant="secondary" className="w-full">
-              Szczegóły & Tablica
+              Tablica & Projekt
               <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+          <Link
+            href={`/projekty/${project.slug}/tablica`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Otwórz tablicę Kanban w nowej karcie"
+          >
+            <Button variant="outline" size="md">
+              <FolderKanban className="h-4 w-4" />
+              <ExternalLink className="h-3.5 w-3.5" />
             </Button>
           </Link>
 

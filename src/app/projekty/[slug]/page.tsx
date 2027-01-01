@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   BookOpen,
   ExternalLink,
   FolderGit2,
+  FolderKanban,
   GraduationCap,
   HeartHandshake,
   ImageIcon,
@@ -16,6 +18,7 @@ import {
   LogOut,
   Pencil,
   PlayCircle,
+  Search,
   ShieldCheck,
   UserPlus,
   Users,
@@ -45,11 +48,13 @@ import { resolveMediaUrl } from '@/components/projects/MediaGalleryInput';
 
 export default function ProjectDetailsPage() {
   const params = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { user, profile, isPmOrAdmin, signInWithGoogle } = useAuth();
   const {
     projects,
     projectMembers,
+    tasks,
     users,
     loading,
     editProject,
@@ -57,6 +62,21 @@ export default function ProjectDetailsPage() {
     leaveProjectTeam,
   } = useData();
   const { showToast } = useToast();
+
+  const initialTab = searchParams?.get('tab');
+  const [activeTab, setActiveTab] = useState<'board' | 'overview' | 'team' | 'credits'>(
+    initialTab === 'overview' || initialTab === 'team' || initialTab === 'credits'
+      ? initialTab
+      : 'board'
+  );
+  const [memberSearch, setMemberSearch] = useState('');
+
+  useEffect(() => {
+    const t = searchParams?.get('tab');
+    if (t === 'board' || t === 'overview' || t === 'team' || t === 'credits') {
+      setActiveTab(t);
+    }
+  }, [searchParams]);
 
   const [joinOpen, setJoinOpen] = useState(false);
   const [joinMode, setJoinMode] = useState<'join' | 'leave'>('join');
@@ -122,12 +142,24 @@ export default function ProjectDetailsPage() {
     setJoinOpen(true);
   };
 
-  const extraMembers = members.filter(
+  const projectTaskCount = tasks.filter((t) => t.projectId === project.id).length;
+  const filteredMembers = memberSearch.trim()
+    ? members.filter((m) => {
+        const person = userMap.get(m.userId);
+        const q = memberSearch.toLowerCase();
+        return (
+          person?.displayName.toLowerCase().includes(q) ||
+          m.roleInProject.toLowerCase().includes(q) ||
+          (m.note ?? '').toLowerCase().includes(q)
+        );
+      })
+    : members;
+  const filteredExtraMembers = filteredMembers.filter(
     (m) => !project.neededRoles.includes(m.roleInProject)
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <div>
         <Link
           href="/projekty"
@@ -138,84 +170,140 @@ export default function ProjectDetailsPage() {
         </Link>
       </div>
 
-      {/* Hero Projektu */}
+      {/* Kompaktowy Hero Projektu */}
       <section className="bg-blueprint-grid overflow-hidden rounded-2xl border border-slate-800">
         {project.gallery && project.gallery.length > 0 && (
-          <div className="relative h-56 w-full border-b border-slate-800 bg-[#070a10] sm:h-72">
+          <div className="relative h-32 w-full border-b border-slate-800 bg-[#070a10] sm:h-40">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={resolveMediaUrl(project.gallery[0])}
               alt={project.title}
-              className="h-full w-full object-cover opacity-90"
+              className="h-full w-full object-cover opacity-85"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0b0e14] via-transparent to-transparent" />
           </div>
         )}
-        <div className="p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
-          <div className="max-w-3xl space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant={
-                  project.status === 'Aktywny — Cykl #1' ? 'emerald' : 'sky'
-                }
-              >
-                {project.status}
-              </Badge>
-              {project.setting && (
-                <Badge variant="purple" mono>
-                  {project.setting}
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="max-w-3xl space-y-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={
+                    project.status === 'Aktywny — Cykl #1' ? 'emerald' : 'sky'
+                  }
+                >
+                  {project.status}
                 </Badge>
+                {project.setting && (
+                  <Badge variant="purple" mono>
+                    {project.setting}
+                  </Badge>
+                )}
+                <Badge variant="slate" mono>
+                  {project.genre}
+                </Badge>
+                <Badge variant="sky" mono>
+                  {project.engine}
+                </Badge>
+                <Badge variant="amber" mono>
+                  Scope: {project.scopeLevel}
+                </Badge>
+              </div>
+
+              <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
+                {project.title}
+              </h1>
+              <p className="line-clamp-2 text-sm text-slate-300 leading-relaxed">
+                {project.tagline}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Link
+                href={`/projekty/${project.slug}/tablica`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Button variant="emerald" size="md">
+                  <FolderKanban className="h-4 w-4" />
+                  Tablica w nowej karcie
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+              {isPmOrAdmin && (
+                <Button variant="outline" size="md" onClick={() => setEditProjectOpen(true)}>
+                  <Pencil className="h-4 w-4" />
+                  Edytuj projekt
+                </Button>
               )}
-              <Badge variant="slate" mono>
-                {project.genre}
-              </Badge>
-              <Badge variant="slate" mono>
-                {project.perspective}
-              </Badge>
-              <Badge variant="sky" mono>
-                {project.engine}
-              </Badge>
-              <Badge variant="amber" mono>
-                Scope: {project.scopeLevel}
-              </Badge>
-            </div>
-
-            <h1 className="text-3xl font-extrabold text-white sm:text-4xl">
-              {project.title}
-            </h1>
-            <p className="text-base text-slate-200 sm:text-lg leading-relaxed">
-              {project.tagline}
-            </p>
-            <div className="flex items-center gap-2 font-mono text-xs text-slate-400">
-              <Users className="h-4 w-4 text-sky-400" />
-              <span>{members.length} osób aktualnie w składzie</span>
+              <Button variant="primary" size="md" onClick={openJoinOrChange}>
+                <UserPlus className="h-4 w-4" />
+                {myMembership ? 'Zmień rolę' : 'Dołącz'}
+              </Button>
+              {myMembership && (
+                <Button variant="danger" size="md" onClick={openLeave}>
+                  <LogOut className="h-4 w-4" />
+                  Wypisz się
+                </Button>
+              )}
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {isPmOrAdmin && (
-              <Button variant="outline" size="lg" onClick={() => setEditProjectOpen(true)}>
-                <Pencil className="h-4 w-4" />
-                Edytuj projekt, Lore i Plan
-              </Button>
-            )}
-            <Button variant="primary" size="lg" onClick={openJoinOrChange}>
-              <UserPlus className="h-4 w-4" />
-              {myMembership ? 'Zmień rolę w projekcie' : 'Dołącz swoją postacią'}
-            </Button>
-            {myMembership && (
-              <Button variant="danger" size="lg" onClick={openLeave}>
-                <LogOut className="h-4 w-4" />
-                Wypisz się
-              </Button>
-            )}
-          </div>
-        </div>
         </div>
       </section>
 
-      {/* Wizja i Pętla Rozgrywki */}
+      {/* Pasek zakładek — Tablica Zadań od razu na górze! */}
+      <div className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0d121c]/95 p-1.5 backdrop-blur">
+        <div className="flex flex-wrap items-center gap-1">
+          {[
+            {
+              id: 'board' as const,
+              label: `Tablica Zadań (${projectTaskCount})`,
+              icon: FolderKanban,
+            },
+            {
+              id: 'overview' as const,
+              label: 'Przegląd, Lore & Galeria',
+              icon: BookOpen,
+            },
+            {
+              id: 'team' as const,
+              label: `Skład Projektu (${members.length})`,
+              icon: Users,
+            },
+            {
+              id: 'credits' as const,
+              label: 'Credits & Zasoby',
+              icon: Award,
+            },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-[var(--cl-accent)] text-[#0b0e14] shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Zakładka: Tablica Zadań (domyślna!) */}
+      {activeTab === 'board' && (
+        <TaskBoard project={project} isProjectMember={Boolean(myMembership)} />
+      )}
+
+      {/* Zakładka: Wizja, Plan, Core Loop, Lore i Galeria */}
+      {activeTab === 'overview' && (
       <section className="space-y-6">
         <div className="grid gap-6 lg:grid-cols-12">
           <Card className="space-y-4 lg:col-span-7">
@@ -345,16 +433,27 @@ export default function ProjectDetailsPage() {
           </Card>
         )}
       </section>
+      )}
 
-      {/* Skład Projektu (Team Slots) */}
+      {/* Zakładka: Skład Projektu (kompaktowy widok z wyszukiwarką) */}
+      {activeTab === 'team' && (
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-white">Skład Projektu (Team Slots)</h2>
-            <p className="text-sm text-slate-400">
-              Kliknij wybraną osobę, aby podejrzeć jej pełną Kartę Postaci. Czerwone sloty czekają
-              na chętnych!
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-white">Skład Projektu ({members.length} osób)</h2>
+            <p className="text-xs text-slate-400">
+              Kliknij osobę, aby podejrzeć jej Kartę Postaci. Czerwone sloty czekają na chętnych.
             </p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+            <input
+              type="text"
+              value={memberSearch}
+              onChange={(e) => setMemberSearch(e.target.value)}
+              placeholder="Szukaj po nicku lub roli..."
+              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] py-2 pl-8 pr-3 text-xs text-white focus:border-[var(--cl-accent)] focus:outline-none"
+            />
           </div>
           {isPmOrAdmin && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-[#0b0e14] p-2.5">
@@ -420,7 +519,7 @@ export default function ProjectDetailsPage() {
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {project.neededRoles.map((role) => {
-            const roleMembers = members.filter((m) => m.roleInProject === role);
+            const roleMembers = filteredMembers.filter((m) => m.roleInProject === role);
             return (
               <Card
                 key={role}
@@ -445,7 +544,7 @@ export default function ProjectDetailsPage() {
                     </Button>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
                     {roleMembers.map((m) => {
                       const person = userMap.get(m.userId);
                       if (!person) return null;
@@ -508,16 +607,16 @@ export default function ProjectDetailsPage() {
             );
           })}
 
-          {extraMembers.length > 0 && (
+          {filteredExtraMembers.length > 0 && (
             <Card>
               <div className="mb-3 flex items-center justify-between border-b border-slate-800/80 pb-2.5">
                 <span className="text-xs font-semibold text-white">Dodatkowe wsparcie</span>
                 <Badge variant="sky" mono>
-                  {extraMembers.length} os.
+                  {filteredExtraMembers.length} os.
                 </Badge>
               </div>
-              <div className="space-y-2">
-                {extraMembers.map((m) => {
+              <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                {filteredExtraMembers.map((m) => {
                   const person = userMap.get(m.userId);
                   if (!person) return null;
                   return (
@@ -549,10 +648,11 @@ export default function ProjectDetailsPage() {
           )}
         </div>
       </section>
+      )}
 
-      {/* Tablica Atomowych Zadań */}
-      <TaskBoard project={project} isProjectMember={Boolean(myMembership)} />
-
+      {/* Zakładka: Credits & Zasoby */}
+      {activeTab === 'credits' && (
+      <div className="space-y-8">
       {/* Automatyczne Credits */}
       <ProjectCredits project={project} />
 
@@ -631,6 +731,8 @@ export default function ProjectDetailsPage() {
           </div>
         </Card>
       </section>
+      </div>
+      )}
 
       <JoinProjectModal
         project={joinOpen ? project : null}

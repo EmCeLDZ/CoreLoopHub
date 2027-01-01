@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Award, CheckCircle2, Copy, FolderArchive } from 'lucide-react';
 import { ROLE_SHORT_LABELS, type Project, type UserProfile } from '@/types';
 import { getProjectColumns } from '@/lib/utils';
@@ -17,6 +17,7 @@ interface ProjectCreditsProps {
 export function ProjectCredits({ project }: ProjectCreditsProps) {
   const { users, projectMembers, tasks, assets } = useData();
   const { showToast } = useToast();
+  const [showAll, setShowAll] = useState(false);
 
   const columns = useMemo(() => getProjectColumns(project), [project]);
   const doneColumnIds = useMemo(
@@ -100,28 +101,41 @@ export function ProjectCredits({ project }: ProjectCreditsProps) {
 
   if (contributors.length === 0) return null;
 
+  const activeContributors = contributors.filter((c) => c.doneTasks > 0 || c.assetsCount > 0);
+  const visibleContributors =
+    showAll || activeContributors.length === 0 ? contributors : activeContributors;
+  const hiddenCount = contributors.length - visibleContributors.length;
+
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold text-white">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-white">
             <Award className="h-5 w-5" style={{ color: 'var(--cl-accent)' }} />
-            Automatyczne Credits & Wkład do Portfolio
+            Automatyczne Credits ({activeContributors.length} z wkładem / {contributors.length} w składzie)
           </h2>
-          <p className="text-sm text-slate-400">
-            Zliczane na żywo z ukończonych zadań oraz wrzuconych assetów — idealne na itch.io i do
-            CV każdego twórcy.
+          <p className="text-xs text-slate-400">
+            Zliczane na żywo z ukończonych zadań oraz wrzuconych assetów — idealne na itch.io i do CV.
           </p>
         </div>
 
-        <Button variant="outline" size="sm" onClick={handleCopyMarkdown}>
-          <Copy className="h-3.5 w-3.5" />
-          Kopiuj Credits (Markdown)
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {(hiddenCount > 0 || showAll) && activeContributors.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
+              {showAll
+                ? 'Pokaż tylko osoby z wkładem'
+                : `Pokaż wszystkich (+${hiddenCount})`}
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={handleCopyMarkdown}>
+            <Copy className="h-3.5 w-3.5" />
+            Kopiuj Credits (Markdown)
+          </Button>
+        </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {contributors.map((c) => (
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        {visibleContributors.map((c) => (
           <Card key={c.uid} className="flex items-center gap-3 p-4">
             {c.avatarUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element */
