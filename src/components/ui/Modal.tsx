@@ -23,6 +23,10 @@ const WIDTH_CLASSES = {
   '2xl': 'max-w-4xl',
 };
 
+let openModalCount = 0;
+let previousBodyOverflow = '';
+let previousBodyPaddingRight = '';
+
 export function Modal({
   open,
   onClose,
@@ -48,18 +52,39 @@ export function Modal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, closeOnEscape, onClose]);
 
+  useEffect(() => {
+    if (!open) return;
+    if (openModalCount === 0) {
+      previousBodyOverflow = document.body.style.overflow;
+      previousBodyPaddingRight = document.body.style.paddingRight;
+      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+      document.body.style.overflow = 'hidden';
+      if (scrollbarWidth > 0) {
+        document.body.style.paddingRight = `${scrollbarWidth}px`;
+      }
+    }
+    openModalCount += 1;
+    return () => {
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        document.body.style.overflow = previousBodyOverflow;
+        document.body.style.paddingRight = previousBodyPaddingRight;
+      }
+    };
+  }, [open]);
+
   if (!open || !mounted) return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden overscroll-contain bg-black/75 p-4 backdrop-blur-sm"
       onClick={closeOnBackdrop ? onClose : undefined}
       role="dialog"
       aria-modal="true"
     >
       <div
         className={cn(
-          'relative max-h-[90dvh] w-full overflow-y-auto rounded-2xl border border-slate-800 bg-[#111622] p-5 shadow-2xl sm:p-6',
+          'relative max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-2xl border border-slate-800 bg-[#111622] p-5 shadow-2xl sm:p-6',
           WIDTH_CLASSES[maxWidth]
         )}
         onClick={(e) => e.stopPropagation()}
