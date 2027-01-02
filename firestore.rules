@@ -161,6 +161,17 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coAssigneeIds'])
           && request.resource.data.coAssigneeIds is list
           && request.resource.data.coAssigneeIds.size() <= 30
+        )
+        // Odznaczanie checklisty Markdown w opisie własnego lub grupowego zadania
+        || (
+          isSignedIn()
+          && (
+            resource.data.assigneeId == request.auth.uid
+            || request.auth.uid in resource.data.get('coAssigneeIds', [])
+          )
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['description'])
+          && request.resource.data.description is string
+          && request.resource.data.description.size() <= 8000
         );
     }
 
